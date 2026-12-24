@@ -93,7 +93,8 @@ export function buildAutoHoodDecalMesh(
   const uvs = new Float32Array((topPositions.length / 3) * 2);
 
   for (let i = 0, u = 0; i < topPositions.length; i += 3, u += 2) {
-    uvs[u] = (maxX - topPositions[i]) / spanX;
+    // Nhìn từ trước đầu xe (+Z nhìn về -Z): bên Trái màn hình là -X (minX -> u=0), bên Phải là +X (maxX -> u=1)
+    uvs[u] = (topPositions[i] - minX) / spanX;
     uvs[u + 1] = (topPositions[i + 2] - minZ) / spanZ;
   }
 
