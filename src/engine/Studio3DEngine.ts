@@ -95,6 +95,7 @@ export class Studio3DEngine {
   private activeModel: ModelId = 'V23';
   private activeTab: CustomTab = 'paint';
   private dragSignatureLock = false;
+  private panMode = false;
   private currentSig: SignatureState | null = null;
   private loadSeq = 0;
 
@@ -174,12 +175,14 @@ export class Studio3DEngine {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.07;
-    this.controls.enablePan = false;
+    this.controls.enablePan = true;
+    this.controls.screenSpacePanning = true;
+    this.controls.panSpeed = 0.9;
     this.controls.rotateSpeed = 0.72;
     this.controls.zoomSpeed = 0.85;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
-    this.controls.minDistance = 2.7;
-    this.controls.maxDistance = 11.2;
+    this.controls.minDistance = 2.0;
+    this.controls.maxDistance = 13.5;
     this.controls.autoRotateSpeed = 1.4;
     this.controls.target.set(0, 0.9, 0);
 
@@ -271,7 +274,7 @@ export class Studio3DEngine {
     this.downPt.x = e.clientX;
     this.downPt.y = e.clientY;
 
-    if (this.activeTab === 'sign' && this.currentSig && e.button === 0) {
+    if (!this.panMode && !e.shiftKey && this.activeTab === 'sign' && this.currentSig && e.button === 0) {
       const targetPlacement = this.dragSignatureLock ? this.currentSig.placement : undefined;
       const found = this.raycastVisibleDecals(e.clientX, e.clientY, targetPlacement);
       if (found && found.hit.uv) {
@@ -344,7 +347,7 @@ export class Studio3DEngine {
       return;
     }
 
-    if (e.pointerType === 'mouse' && this.activeTab === 'sign' && this.currentSig) {
+    if (!this.panMode && e.pointerType === 'mouse' && this.activeTab === 'sign' && this.currentSig) {
       const now = performance.now();
       if (now - this.lastHoverCheckAt < 45) return;
       this.lastHoverCheckAt = now;
@@ -489,6 +492,21 @@ export class Studio3DEngine {
         this.prevTarget.copy(this.controls.target);
 
         this.controls.update();
+
+        // Giữ tâm xoay/dịch chuyển nằm gọn quanh thân xe để kéo khung hình thoải mái mà không bị lạc mất xe
+        const cx = clamp(this.controls.target.x, -2.4, 2.4);
+        const cy = clamp(this.controls.target.y, 0.3, 2.2);
+        const cz = clamp(this.controls.target.z, -2.8, 2.8);
+        if (
+          cx !== this.controls.target.x ||
+          cy !== this.controls.target.y ||
+          cz !== this.controls.target.z
+        ) {
+          this.camera.position.x += cx - this.controls.target.x;
+          this.camera.position.y += cy - this.controls.target.y;
+          this.camera.position.z += cz - this.controls.target.z;
+          this.controls.target.set(cx, cy, cz);
+        }
 
         const moved =
           this.prevCamPos.distanceToSquared(this.camera.position) > 1e-9 ||
@@ -673,9 +691,22 @@ export class Studio3DEngine {
   setInteractionMode(activeTab: CustomTab, dragLock: boolean): void {
     this.activeTab = activeTab;
     this.dragSignatureLock = dragLock;
+    if (!this.isDraggingSig) {
+      this.controls.enabled = true;
+    }
     if (activeTab !== 'sign' && this.renderer.domElement.style.cursor) {
       this.renderer.domElement.style.cursor = '';
     }
+  }
+
+  /** Bật/tắt chế độ kéo dịch khung hình bằng chuột trái / 1 ngón tay (chuột phải & 2 ngón luôn kéo dịch được) */
+  setPanMode(enabled: boolean): void {
+    this.panMode = enabled;
+    this.controls.mouseButtons.LEFT = enabled ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+    this.controls.touches.ONE = enabled ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+    this.controls.enabled = true;
+    this.renderer.domElement.style.cursor = enabled ? 'grab' : '';
+    this.requestRender();
   }
 
   updatePaint(modelCode: ModelId, paint: CarPaintConfig, finish: FinishType): void {
@@ -708,6 +739,7 @@ export class Studio3DEngine {
 
   setCameraPreset(view: CameraPresetId, model: ModelId = this.activeModel): void {
     const pose = getCameraPresetPose(view, model);
+    this.controls.enabled = true;
     this.camTween.pos.set(pose.pos[0], pose.pos[1], pose.pos[2]);
     this.camTween.target.set(pose.target[0], pose.target[1], pose.target[2]);
     this.camTween.active = true;

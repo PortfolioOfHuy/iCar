@@ -5,6 +5,7 @@ import {
   Compass,
   Focus,
   Grid2x2,
+  Hand,
   Loader2,
   Maximize2,
   Minimize2,
@@ -40,6 +41,8 @@ interface Viewport3DProps {
   onCameraPreset: (view: CameraPresetId) => void;
   draggingSig?: boolean;
   draggingPlacement?: SignaturePlacement;
+  panMode?: boolean;
+  onTogglePanMode?: () => void;
 }
 
 export function Viewport3D({
@@ -47,6 +50,8 @@ export function Viewport3D({
   onCameraPreset,
   draggingSig = false,
   draggingPlacement,
+  panMode = false,
+  onTogglePanMode,
 }: Viewport3DProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
@@ -108,6 +113,21 @@ export function Viewport3D({
 
           {/* Utility Icon Buttons (Ver 23 Dark Glass + Champagne Gold) */}
           <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={onTogglePanMode}
+              title={panMode ? 'Đang kéo dịch khung hình (nhấn để quay lại xoay 360°)' : 'Kéo dịch khung hình (hoặc giữ chuột phải / 2 ngón tay)'}
+              aria-label="Kéo dịch khung hình"
+              className={`h-[38px] min-w-[38px] px-2.5 sm:px-3.5 rounded-lg border text-[13px] font-medium transition-colors inline-flex items-center justify-center gap-1.5 backdrop-blur-md ${
+                panMode
+                  ? 'bg-[#c49f70] text-[#231815] border-[#c49f70] font-semibold'
+                  : 'bg-[#120f0e]/88 text-[#e4d6cd] border-[#e4d6cd]/25 hover:border-[#c49f70] hover:text-white'
+              }`}
+            >
+              <Hand className={`w-4 h-4 ${panMode ? '' : 'text-[#c49f70]'}`} strokeWidth={1.8} />
+              <span className="hidden sm:inline">{panMode ? 'Đang dịch khung' : 'Dịch khung'}</span>
+            </button>
+
             <button
               type="button"
               onClick={toggleAutoRotate}
@@ -262,9 +282,11 @@ export function Viewport3D({
           <p className="hidden lg:inline-flex items-center gap-1.5 text-[12.5px] text-[#e4d6cd]/75">
             <Move3d className="w-3.5 h-3.5 text-[#c49f70]" strokeWidth={1.8} />
             <span>
-              {showDragHint
-                ? 'Chạm vào chữ để kéo đặt vị trí · Kéo vùng trống để xoay xe 360°'
-                : 'Kéo để xoay 360° · Cuộn để thu phóng · Chạm trực tiếp lên xe để chọn vùng sơn'}
+              {panMode
+                ? 'Đang ở chế độ Dịch khung hình · Kéo chuột trái để trượt góc nhìn lên/xuống/trái/phải'
+                : showDragHint
+                  ? 'Chạm vào chữ để kéo đặt vị trí · Kéo vùng trống để xoay 360° · Chuột phải kéo để dịch khung hình'
+                  : 'Chuột trái xoay 360° · Chuột phải (hoặc Shift+kéo) dịch khung hình · Cuộn để thu phóng'}
             </span>
           </p>
         </div>

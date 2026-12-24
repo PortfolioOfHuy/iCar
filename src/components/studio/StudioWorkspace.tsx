@@ -18,6 +18,7 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const [draggingSig, setDraggingSig] = useState(false);
   const [draggingPlacement, setDraggingPlacement] = useState<SignaturePlacement | undefined>(undefined);
+  const [panMode, setPanMode] = useState(false);
 
   const model = useStudioStore((s) => s.model);
   const activeTab = useStudioStore((s) => s.activeTab);
@@ -95,6 +96,10 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
   useEffect(() => {
     engineRef.current?.setInteractionMode(activeTab, dragSignatureLock);
   }, [activeTab, dragSignatureLock, engineRef]);
+
+  useEffect(() => {
+    engineRef.current?.setPanMode(panMode);
+  }, [panMode, engineRef]);
 
   useEffect(() => {
     engineRef.current?.updatePaint(model, carPaint, finish);
@@ -176,6 +181,8 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
             onCameraPreset={handleCameraPreset}
             draggingSig={draggingSig}
             draggingPlacement={draggingPlacement}
+            panMode={panMode}
+            onTogglePanMode={() => setPanMode((v) => !v)}
           />
         </ErrorBoundary>
 
