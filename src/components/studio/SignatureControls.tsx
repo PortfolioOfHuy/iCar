@@ -1,32 +1,46 @@
 import { useCallback, useEffect, useRef } from 'react';
 import {
+  Car,
   Eye,
   FlipHorizontal2,
+  Move,
+  PanelLeft,
+  PanelRight,
   PenTool,
   RotateCcw,
+  Shield,
   Trash2,
   Type,
   Undo2,
 } from 'lucide-react';
-import { useStudioStore } from '../../store/useStudioStore';
+import { hasLayerContent, useStudioStore } from '../../store/useStudioStore';
 import { SIGNATURE_QUICK_COLORS } from '../../domain/paints';
-import type { SignatureFont, SignatureState, SignatureStroke } from '../../domain/types';
+import { SIGNATURE_PLACEMENT_LABELS } from '../../domain/cameras';
+import type { SignatureFont, SignaturePlacement, SignatureState, SignatureStroke } from '../../domain/types';
 
 interface SignatureControlsProps {
-  onFocusHoodCamera: () => void;
+  onFocusPlacementCamera: () => void;
+  onSelectPlacement: (placement: SignaturePlacement) => void;
   onLiveSignatureChange: (sig: SignatureState) => void;
 }
 
 const FONT_OPTIONS: Array<{ name: SignatureFont; className: string }> = [
-  { name: 'Great Vibes', className: 'font-sig-1 text-xl' },
-  { name: 'Alex Brush', className: 'font-sig-2 text-xl' },
-  { name: 'Allura', className: 'font-sig-3 text-2xl' },
+  { name: 'Great Vibes', className: 'font-sig-1 text-2xl' },
+  { name: 'Alex Brush', className: 'font-sig-2 text-2xl' },
+  { name: 'Allura', className: 'font-sig-3 text-[26px]' },
 ];
 
 const BRUSH_PRESETS = [
   { label: 'Mảnh', value: 3 },
   { label: 'Vừa', value: 6 },
   { label: 'Đậm', value: 10 },
+];
+
+const PLACEMENT_ITEMS: Array<{ id: SignaturePlacement; label: string; Icon: typeof Shield }> = [
+  { id: 'hood', label: 'Nắp Capo', Icon: Shield },
+  { id: 'doorLeft', label: 'Cửa Trái', Icon: PanelLeft },
+  { id: 'doorRight', label: 'Cửa Phải', Icon: PanelRight },
+  { id: 'rear', label: 'Cốp Sau', Icon: Car },
 ];
 
 function isDarkInkHex(hex: string): boolean {
@@ -39,10 +53,13 @@ function isDarkInkHex(hex: string): boolean {
 }
 
 export function SignatureControls({
-  onFocusHoodCamera,
+  onFocusPlacementCamera,
+  onSelectPlacement,
   onLiveSignatureChange,
 }: SignatureControlsProps) {
   const sig = useStudioStore((s) => s.sig);
+  const dragSignatureLock = useStudioStore((s) => s.dragSignatureLock);
+  const setDragSignatureLock = useStudioStore((s) => s.setDragSignatureLock);
   const setSigMode = useStudioStore((s) => s.setSigMode);
   const setSigText = useStudioStore((s) => s.setSigText);
   const setSigFont = useStudioStore((s) => s.setSigFont);
@@ -54,6 +71,7 @@ export function SignatureControls({
   const setSigStrokes = useStudioStore((s) => s.setSigStrokes);
   const undoSigStroke = useStudioStore((s) => s.undoSigStroke);
   const clearSignature = useStudioStore((s) => s.clearSignature);
+  const clearAllSignatureZones = useStudioStore((s) => s.clearAllSignatureZones);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
@@ -89,7 +107,7 @@ export function SignatureControls({
   useEffect(() => {
     strokesRef.current = sig.strokes;
     redrawPadCanvas(sig.strokes);
-  }, [sig.strokes, sig.color, redrawPadCanvas]);
+  }, [sig.placement, sig.strokes, sig.color, redrawPadCanvas]);
 
   const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -139,52 +157,109 @@ export function SignatureControls({
 
   const previewText = sig.text.trim() || 'iCAUR';
   const useLightPad = isDarkInkHex(sig.color);
+  const currentPlacementLabel = SIGNATURE_PLACEMENT_LABELS[sig.placement || 'hood'].label;
+  const hasContent = hasLayerContent(sig);
+  const activeZonesCount = PLACEMENT_ITEMS.filter(({ id }) => hasLayerContent(sig.zones?.[id])).length;
 
   return (
-    <div id="paneSign" className="p-4 sm:p-6 space-y-5 sm:space-y-6">
-      {/* Mode Switch */}
+    <div id="paneSign" className="px-5 sm:px-7 lg:px-8 py-5 sm:py-6 space-y-5">
+      {/* 1. Vị trí đặt chữ / hình vẽ trên xe (độc lập đồng thời cả 4 vùng) */}
+      <div>
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <span className="text-[13.5px] font-semibold text-white">
+            Vị trí đặt ({activeZonesCount}/4 vùng)
+          </span>
+          {activeZonesCount > 1 ? (
+            <button
+              type="button"
+              onClick={() => clearAllSignatureZones(false)}
+              className="text-[12px] text-[#f87171] hover:underline font-medium"
+            >
+              Xóa cả {activeZonesCount} vùng
+            </button>
+          ) : (
+            <span className="text-[12.5px] text-[#c49f70] font-medium">
+              Đặt riêng từng vùng
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-4 gap-2">
+          {PLACEMENT_ITEMS.map(({ id, label, Icon }) => {
+            const active = (sig.placement || 'hood') === id;
+            const zoneFilled = hasLayerContent(sig.zones?.[id]);
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSelectPlacement(id)}
+                className={`relative py-2.5 px-1.5 rounded-lg border text-center transition-colors flex flex-col items-center gap-1.5 ${
+                  active
+                    ? 'border-[#c49f70] bg-[#c49f70]/18 text-[#c49f70]'
+                    : zoneFilled
+                      ? 'border-[#f37021]/60 bg-[#1a1411] text-white hover:border-[#c49f70]'
+                      : 'border-[#e4d6cd]/20 bg-[#1a1411] text-[#e4d6cd]/85 hover:border-[#c49f70]/60 hover:text-white'
+                }`}
+              >
+                {zoneFilled && (
+                  <span
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f37021]"
+                    title={`${label} đang có chữ / hình vẽ`}
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="w-4 h-4" strokeWidth={1.85} />
+                <span className="text-[12px] font-semibold leading-tight whitespace-nowrap">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. Mode Switch + Focus Current Surface */}
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex border border-[#e4d6cd]/18 rounded-lg overflow-hidden bg-[#1a1411]">
+        <div className="inline-flex border border-[#e4d6cd]/22 rounded-lg overflow-hidden bg-[#1a1411]">
           <button
             type="button"
             onClick={() => setSigMode('draw')}
-            className={`h-[36px] px-3.5 text-[12px] font-semibold transition-colors inline-flex items-center gap-1.5 ${
+            className={`h-[40px] px-4 text-[13px] font-semibold transition-colors inline-flex items-center gap-1.5 ${
               sig.mode === 'draw'
                 ? 'bg-[#c49f70] text-[#231815]'
-                : 'text-[#e4d6cd]/70 hover:text-white'
+                : 'text-[#e4d6cd]/85 hover:text-white'
             }`}
           >
-            <PenTool className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <PenTool className="w-4 h-4" strokeWidth={1.8} />
             <span>Vẽ tự do</span>
           </button>
           <button
             type="button"
             onClick={() => setSigMode('type')}
-            className={`h-[36px] px-3.5 text-[12px] font-semibold border-l border-[#e4d6cd]/15 transition-colors inline-flex items-center gap-1.5 ${
+            className={`h-[40px] px-4 text-[13px] font-semibold border-l border-[#e4d6cd]/18 transition-colors inline-flex items-center gap-1.5 ${
               sig.mode === 'type'
                 ? 'bg-[#c49f70] text-[#231815]'
-                : 'text-[#e4d6cd]/70 hover:text-white'
+                : 'text-[#e4d6cd]/85 hover:text-white'
             }`}
           >
-            <Type className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <Type className="w-4 h-4" strokeWidth={1.8} />
             <span>Nhập chữ</span>
           </button>
         </div>
 
         <button
           type="button"
-          onClick={onFocusHoodCamera}
-          className="h-[36px] px-3 rounded-lg border border-[#c49f70]/45 hover:bg-[#c49f70] hover:text-[#231815] text-[12px] font-medium text-[#c49f70] transition-colors inline-flex items-center gap-1.5"
+          onClick={onFocusPlacementCamera}
+          title={`Soi cận ${currentPlacementLabel}`}
+          className="h-[40px] px-3.5 rounded-lg border border-[#c49f70]/55 hover:bg-[#c49f70] hover:text-[#231815] text-[13px] font-medium text-[#c49f70] transition-colors inline-flex items-center gap-1.5"
         >
-          <Eye className="w-3.5 h-3.5" strokeWidth={1.8} />
-          <span>Cận Capo</span>
+          <Eye className="w-4 h-4" strokeWidth={1.8} />
+          <span>Soi gần</span>
         </button>
       </div>
 
-      {/* Draw Pad or Type Input */}
+      {/* 3. Draw Pad or Type Input */}
       {sig.mode === 'draw' ? (
         <div className="space-y-2.5">
-          <div className="relative rounded-lg overflow-hidden border border-[#e4d6cd]/20">
+          <div className="relative rounded-lg overflow-hidden border border-[#e4d6cd]/25">
             <canvas
               ref={canvasRef}
               id="sigPadCanvas"
@@ -194,16 +269,16 @@ export function SignatureControls({
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
-              className={`${useLightPad ? 'sig-pad-light' : 'sig-pad-dark'} w-full h-[142px] sm:h-[160px] block`}
+              className={`${useLightPad ? 'sig-pad-light' : 'sig-pad-dark'} w-full h-[148px] sm:h-[164px] block`}
             />
             {sig.strokes.length === 0 && !drawingRef.current && (
               <div
-                className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-[12px] px-4 text-center ${
-                  useLightPad ? 'text-[#231815]/75' : 'text-[#e4d6cd]/55'
+                className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-[13px] px-4 text-center ${
+                  useLightPad ? 'text-[#231815]/85' : 'text-[#e4d6cd]/75'
                 }`}
               >
-                <PenTool className="w-5 h-5 mb-1.5 opacity-80" strokeWidth={1.7} />
-                <span>Ký hoặc vẽ trực tiếp tại đây để hiển thị lên Nắp Capo</span>
+                <PenTool className="w-5 h-5 mb-1.5 opacity-85" strokeWidth={1.8} />
+                <span>Ký hoặc vẽ trực tiếp tại đây để hiển thị lên {currentPlacementLabel}</span>
               </div>
             )}
           </div>
@@ -213,9 +288,9 @@ export function SignatureControls({
               type="button"
               onClick={undoSigStroke}
               disabled={sig.strokes.length === 0}
-              className="h-[34px] px-3 rounded-lg border border-[#e4d6cd]/18 bg-[#1a1411] hover:border-[#c49f70] hover:text-white disabled:opacity-35 text-[12px] font-medium text-[#e4d6cd] inline-flex items-center gap-1.5 transition-colors"
+              className="h-[38px] px-3.5 rounded-lg border border-[#e4d6cd]/22 bg-[#1a1411] hover:border-[#c49f70] hover:text-white disabled:opacity-35 text-[13px] font-medium text-[#e4d6cd] inline-flex items-center gap-1.5 transition-colors"
             >
-              <Undo2 className="w-3.5 h-3.5" strokeWidth={1.8} />
+              <Undo2 className="w-4 h-4" strokeWidth={1.8} />
               <span>Hoàn tác</span>
             </button>
 
@@ -223,9 +298,9 @@ export function SignatureControls({
               type="button"
               onClick={() => clearSignature(false)}
               disabled={sig.strokes.length === 0}
-              className="h-[34px] px-3 rounded-lg border border-[#e4d6cd]/18 bg-[#1a1411] hover:border-[#f87171] hover:text-[#f87171] disabled:opacity-35 text-[12px] font-medium text-[#e4d6cd]/75 inline-flex items-center gap-1.5 transition-colors"
+              className="h-[38px] px-3.5 rounded-lg border border-[#e4d6cd]/22 bg-[#1a1411] hover:border-[#f87171] hover:text-[#f87171] disabled:opacity-35 text-[13px] font-medium text-[#e4d6cd]/85 inline-flex items-center gap-1.5 transition-colors"
             >
-              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.8} />
+              <Trash2 className="w-4 h-4" strokeWidth={1.8} />
               <span>Xóa tất cả</span>
             </button>
           </div>
@@ -238,7 +313,7 @@ export function SignatureControls({
             value={sig.text}
             onChange={(e) => setSigText(e.target.value)}
             placeholder="Nhập tên hoặc chữ ký (tối đa 26 ký tự)..."
-            className="w-full h-[44px] px-3.5 rounded-lg bg-[#1a1411] border border-[#e4d6cd]/20 focus:border-[#c49f70] focus:outline-none text-[16px] sm:text-[13px] text-white placeholder:text-[#e4d6cd]/45"
+            className="w-full h-[46px] px-4 rounded-lg bg-[#1a1411] border border-[#e4d6cd]/25 focus:border-[#c49f70] focus:outline-none text-[16px] sm:text-[14px] text-white placeholder:text-[#e4d6cd]/55"
           />
           <div className="grid grid-cols-3 gap-2">
             {FONT_OPTIONS.map((f) => {
@@ -250,10 +325,10 @@ export function SignatureControls({
                   type="button"
                   onClick={() => setSigFont(f.name)}
                   style={previewStroke ? { WebkitTextStroke: previewStroke } : undefined}
-                  className={`h-[44px] px-2 rounded-lg border truncate transition-colors ${f.className} ${
+                  className={`h-[48px] px-2 rounded-lg border truncate transition-colors ${f.className} ${
                     active
-                      ? 'border-[#c49f70] bg-[#c49f70]/15 text-[#c49f70]'
-                      : 'border-[#e4d6cd]/18 bg-[#1a1411] text-[#e4d6cd] hover:border-[#c49f70]/55'
+                      ? 'border-[#c49f70] bg-[#c49f70]/16 text-[#c49f70]'
+                      : 'border-[#e4d6cd]/22 bg-[#1a1411] text-[#e4d6cd] hover:border-[#c49f70]/60'
                   }`}
                 >
                   {previewText}
@@ -266,21 +341,21 @@ export function SignatureControls({
               <button
                 type="button"
                 onClick={() => clearSignature(false)}
-                className="text-[12px] text-[#f87171] hover:underline font-medium inline-flex items-center gap-1"
+                className="text-[13px] text-[#f87171] hover:underline font-medium inline-flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" strokeWidth={1.8} />
-                <span>Xóa chữ</span>
+                <span>Xóa chữ trên {currentPlacementLabel}</span>
               </button>
             </div>
           )}
         </div>
       )}
 
-      {/* Ink Color & Brush Size */}
-      <div className="pt-5 border-t border-[#e4d6cd]/12 space-y-4">
+      {/* 4. Ink Color & Brush Size */}
+      <div className="pt-4 border-t border-[#e4d6cd]/15 space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[12px] font-semibold text-[#e4d6cd]">Màu mực</span>
-          <div className="flex items-center gap-2">
+          <span className="text-[13.5px] font-semibold text-white">Màu mực</span>
+          <div className="flex items-center gap-2.5">
             {SIGNATURE_QUICK_COLORS.map((c) => {
               const active = sig.color.toLowerCase() === c.hex.toLowerCase();
               return (
@@ -290,8 +365,8 @@ export function SignatureControls({
                   title={c.label}
                   aria-label={c.label}
                   onClick={() => setSigColor(c.hex)}
-                  className={`w-6 h-6 rounded-md border transition-transform ${
-                    active ? 'ring-2 ring-[#c49f70] ring-offset-2 ring-offset-[#120f0e] border-white/40' : 'border-white/25'
+                  className={`w-7 h-7 rounded-md border transition-transform ${
+                    active ? 'ring-2 ring-[#c49f70] ring-offset-2 ring-offset-[#120f0e] border-white/45' : 'border-white/30'
                   }`}
                   style={{ backgroundColor: c.hex }}
                 />
@@ -302,32 +377,32 @@ export function SignatureControls({
               value={sig.color}
               onChange={(e) => setSigColor(e.target.value)}
               aria-label="Màu mực tùy chỉnh"
-              className="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
+              className="w-7 h-7 rounded cursor-pointer bg-transparent border-0 p-0"
             />
           </div>
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-[12px]">
-            <span className="font-semibold text-[#e4d6cd]">
+          <div className="flex items-center justify-between text-[13.5px]">
+            <span className="font-semibold text-white">
               {sig.mode === 'draw' ? 'Nét bút vẽ' : 'Nét bút chữ'}
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               {BRUSH_PRESETS.map((bp) => (
                 <button
                   key={bp.label}
                   type="button"
                   onClick={() => setSigWidth(bp.value)}
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                  className={`px-2.5 py-1 rounded text-[12px] font-medium border transition-colors ${
                     sig.width === bp.value
                       ? 'bg-[#c49f70] text-[#231815] border-[#c49f70] font-semibold'
-                      : 'bg-[#1a1411] text-[#e4d6cd]/75 border-[#e4d6cd]/18 hover:border-[#c49f70]/60'
+                      : 'bg-[#1a1411] text-[#e4d6cd]/85 border-[#e4d6cd]/22 hover:border-[#c49f70]/65'
                   }`}
                 >
                   {bp.label}
                 </button>
               ))}
-              <span className="text-[11px] text-[#c49f70] tabular-nums ml-1.5">{sig.width}px</span>
+              <span className="text-[12.5px] text-[#c49f70] font-medium tabular-nums ml-1">{sig.width}px</span>
             </div>
           </div>
           <input
@@ -342,15 +417,15 @@ export function SignatureControls({
         </div>
       </div>
 
-      {/* Transform Controls */}
-      <div className="pt-5 border-t border-[#e4d6cd]/12 space-y-3.5">
+      {/* 5. Direct 3D Drag Toggle + Fine Position & Transform Controls */}
+      <div className="pt-4 border-t border-[#e4d6cd]/15 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-semibold text-[#e4d6cd]">Vị trí &amp; Kích thước</span>
-          <div className="flex items-center gap-3 text-[11.5px]">
+          <span className="text-[13.5px] font-semibold text-white">Vị trí &amp; Kích thước</span>
+          <div className="flex items-center gap-3.5 text-[12.5px]">
             <button
               type="button"
               onClick={flipSig180}
-              className="text-[#e4d6cd]/80 hover:text-[#c49f70] font-medium inline-flex items-center gap-1"
+              className="text-[#e4d6cd]/90 hover:text-[#c49f70] font-medium inline-flex items-center gap-1"
             >
               <FlipHorizontal2 className="w-3.5 h-3.5" strokeWidth={1.8} />
               <span>Xoay 180°</span>
@@ -360,17 +435,45 @@ export function SignatureControls({
               onClick={resetSigTransform}
               className="text-[#f37021] hover:underline font-medium inline-flex items-center gap-1"
             >
-              <RotateCcw className="w-3 h-3" strokeWidth={1.9} />
+              <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.9} />
               <span>Về giữa</span>
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+        {/* Direct 3D Drag Mode Control */}
+        <button
+          type="button"
+          onClick={() => setDragSignatureLock(!dragSignatureLock)}
+          disabled={!hasContent}
+          className={`w-full py-3 px-3.5 rounded-lg border text-left transition-colors flex items-center justify-between gap-2.5 disabled:opacity-45 ${
+            dragSignatureLock
+              ? 'border-[#c49f70] bg-[#c49f70]/18 text-[#c49f70]'
+              : 'border-[#e4d6cd]/22 bg-[#1a1411] text-[#e4d6cd] hover:border-[#c49f70]/65'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2 text-[13px] font-medium">
+            <Move className="w-4 h-4 shrink-0 text-[#c49f70]" strokeWidth={1.85} />
+            <span>
+              {dragSignatureLock
+                ? `Đang khóa xoay · Kéo trên ${currentPlacementLabel}`
+                : 'Kéo thả trực tiếp trên mặt 3D'}
+            </span>
+          </span>
+          <span
+            className={`px-2.5 py-0.5 rounded text-[11.5px] font-semibold shrink-0 ${
+              dragSignatureLock ? 'bg-[#c49f70] text-[#231815]' : 'bg-white/12 text-[#e4d6cd]'
+            }`}
+          >
+            {dragSignatureLock ? 'Đang bật' : 'Tự động'}
+          </span>
+        </button>
+
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
           <div>
-            <div className="flex justify-between text-[11.5px] text-[#e4d6cd]/70 mb-1">
+            <div className="flex justify-between text-[13px] text-[#e4d6cd]/85 mb-1">
               <span>Trái / Phải</span>
-              <span className="text-[#c49f70] font-medium tabular-nums">{sig.x}</span>
+              <span className="text-[#c49f70] font-semibold tabular-nums">{sig.x}</span>
             </div>
             <input
               type="range"
@@ -382,9 +485,9 @@ export function SignatureControls({
             />
           </div>
           <div>
-            <div className="flex justify-between text-[11.5px] text-[#e4d6cd]/70 mb-1">
-              <span>Trước / Sau</span>
-              <span className="text-[#c49f70] font-medium tabular-nums">{sig.y}</span>
+            <div className="flex justify-between text-[13px] text-[#e4d6cd]/85 mb-1">
+              <span>Lên / Xuống</span>
+              <span className="text-[#c49f70] font-semibold tabular-nums">{sig.y}</span>
             </div>
             <input
               type="range"
@@ -396,9 +499,9 @@ export function SignatureControls({
             />
           </div>
           <div>
-            <div className="flex justify-between text-[11.5px] text-[#e4d6cd]/70 mb-1">
+            <div className="flex justify-between text-[13px] text-[#e4d6cd]/85 mb-1">
               <span>Kích thước</span>
-              <span className="text-[#c49f70] font-medium tabular-nums">{Math.round(sig.scale * 100)}%</span>
+              <span className="text-[#c49f70] font-semibold tabular-nums">{Math.round(sig.scale * 100)}%</span>
             </div>
             <input
               type="range"
@@ -410,9 +513,9 @@ export function SignatureControls({
             />
           </div>
           <div>
-            <div className="flex justify-between text-[11.5px] text-[#e4d6cd]/70 mb-1">
+            <div className="flex justify-between text-[13px] text-[#e4d6cd]/85 mb-1">
               <span>Góc xoay</span>
-              <span className="text-[#c49f70] font-medium tabular-nums">{sig.rot}°</span>
+              <span className="text-[#c49f70] font-semibold tabular-nums">{sig.rot}°</span>
             </div>
             <input
               type="range"

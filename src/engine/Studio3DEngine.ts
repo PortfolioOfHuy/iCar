@@ -6,10 +6,13 @@ import type {
   CameraPose,
   CameraPresetId,
   CarPaintConfig,
+  CustomTab,
   FinishType,
   ModelId,
   PaintZone,
+  SignaturePlacement,
   SignatureState,
+  SignatureZoneLayer,
 } from '../domain/types';
 import { getCameraPresetPose } from '../domain/cameras';
 import { VEHICLE_CATALOG } from '../domain/vehicles';
@@ -23,7 +26,12 @@ import {
 } from './BadgeProcessor';
 import { assignPaintZonesForGltfScene } from './ZoneSplitter';
 import { normalizeVehicleOrientationAndScale } from './CadNormalizer';
-import { buildAutoHoodDecalMesh, HoodSignatureTextureController } from './HoodSignatureDecal';
+import {
+  ALL_SIGNATURE_PLACEMENTS,
+  buildAllSignatureDecalMeshes,
+  HoodSignatureTextureController,
+  type SignatureDecalMap,
+} from './HoodSignatureDecal';
 import { buildProceduralFallbackCar } from './ProceduralFallbackCar';
 import { fetchModelBufferWithCache } from '../services/modelRepository';
 
@@ -32,18 +40,37 @@ export interface StudioEngineCallbacks {
   onLoadingChange?: (loading: boolean, text?: string, progress?: number) => void;
   onModelReady?: (model: ModelId, fileName: string, isFallback: boolean) => void;
   onContextLostChange?: (lost: boolean) => void;
+  onSignatureDrag?: (placement: SignaturePlacement, x: number, y: number, commit: boolean) => void;
+  onSignatureDraggingChange?: (dragging: boolean, placement?: SignaturePlacement) => void;
+}
+
+interface LoadedModelEntry {
+  group: THREE.Group;
+  decals: SignatureDecalMap;
+  fileName: string;
+  isFallback: boolean;
 }
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function hasLayerContent(layer: SignatureZoneLayer | undefined): boolean {
+  if (!layer) return false;
+  return (
+    (layer.mode === 'type' && layer.text.trim().length > 0) ||
+    (layer.mode === 'draw' && layer.strokes.length > 0)
+  );
+}
+
 /**
  * Engine WebGL 3D chống khựng giật (Zero-Jank Architecture) cho 200+ người dùng đồng thời:
- * - Zero-allocation render loop (không tạo Vector3 trong rAF -> 0 GC micro-stutters)
- * - Frame-rate independent exponential camera easing (mượt đều trên 60Hz, 120Hz, 144Hz)
- * - Exact velocity-based settle detection (không bị khựng đột ngột khi OrbitControls dừng quán tính)
- * - Pre-compile WebGL shaders trước khi hiển thị xe (triệt tiêu giật frame đầu khi đổi V23/V27)
- * - Dual-res signature texture (1024px realtime -> 2048px sắc nét khi dừng)
- * - Tự động tải sẵn ngầm tệp .glb thứ 2 lúc trình duyệt rảnh
+ * - Hỗ trợ đặt ĐỒNG THỜI 4 chữ/nét vẽ độc lập trên Nắp Capo, Cửa Trái, Cửa Phải và Cốp Sau
+ * - Độ nét in vinyl (maxAnisotropy + texture gốc 3072x1024 cho cửa & 2048x2048 cho capo)
+ * - Kéo thả trực tiếp chữ trên bất kỳ vùng nào đang hiện trên xe 3D bằng chuột / ngón tay
+ * - Xuất PNG trong suốt chuẩn Full HD (tối thiểu 1920x1080) giữ nguyên góc xoay khách chọn
  */
 export class Studio3DEngine {
   private container: HTMLElement;
@@ -62,16 +89,28 @@ export class Studio3DEngine {
   private emblems: EmblemMaterials;
   private sigController: HoodSignatureTextureController;
 
-  private loadedGroups: Partial<Record<ModelId, { group: THREE.Group; fileName: string; isFallback: boolean }>> = {};
+  private loadedGroups: Partial<Record<ModelId, LoadedModelEntry>> = {};
   private activeCarRoot: THREE.Group | null = null;
+  private activeDecals: SignatureDecalMap = {};
   private activeModel: ModelId = 'V23';
+  private activeTab: CustomTab = 'paint';
+  private dragSignatureLock = false;
+  private currentSig: SignatureState | null = null;
   private loadSeq = 0;
 
   private raycaster = new THREE.Raycaster();
   private pointerNDC = new THREE.Vector2();
   private downPt = { x: 0, y: 0 };
 
-  // Scratch vectors reused in rAF (ZERO per-frame heap allocations!)
+  // Direct 3D multi-zone signature drag state
+  private isDraggingSig = false;
+  private dragPlacement: SignaturePlacement = 'hood';
+  private dragPointerId: number | null = null;
+  private dragStartCanvas = { x: 0, y: 0 };
+  private dragStartOffset = { x: 0, y: 0 };
+  private dragLatestOffset = { x: 0, y: 0 };
+  private lastHoverCheckAt = 0;
+
   private prevCamPos = new THREE.Vector3();
   private prevTarget = new THREE.Vector3();
 
@@ -118,7 +157,6 @@ export class Studio3DEngine {
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    // Khronos PBR Neutral preserves true-to-swatch car paint hue & saturation with zero color burning
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 0.94;
     this.renderer.shadowMap.enabled = false;
@@ -131,7 +169,7 @@ export class Studio3DEngine {
     this.emblems = createAuthenticEmblemMaterials(this.renderer, () => {
       this.requestRender();
     });
-    this.sigController = new HoodSignatureTextureController();
+    this.sigController = new HoodSignatureTextureController(this.renderer.capabilities.getMaxAnisotropy());
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -187,22 +225,176 @@ export class Studio3DEngine {
 
   private bindEvents(): void {
     const dom = this.renderer.domElement;
-    dom.addEventListener('pointerdown', this.onPointerDown, { passive: true });
+    dom.addEventListener('pointerdown', this.onPointerDown, true);
+    dom.addEventListener('pointermove', this.onPointerMove, { passive: true });
     dom.addEventListener('pointerup', this.onPointerUp, { passive: true });
+    dom.addEventListener('pointercancel', this.onPointerUp, { passive: true });
     dom.addEventListener('webglcontextlost', this.onContextLost, false);
     dom.addEventListener('webglcontextrestored', this.onContextRestored, false);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
   }
 
+  private raycastVisibleDecals(
+    clientX: number,
+    clientY: number,
+    specificPlacement?: SignaturePlacement
+  ): { hit: THREE.Intersection; placement: SignaturePlacement } | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+
+    const meshes: THREE.Object3D[] = [];
+    if (specificPlacement) {
+      const surf = this.activeDecals[specificPlacement];
+      if (surf && surf.mesh.visible) meshes.push(surf.mesh);
+    } else {
+      ALL_SIGNATURE_PLACEMENTS.forEach((p) => {
+        const surf = this.activeDecals[p];
+        if (surf && surf.mesh.visible) meshes.push(surf.mesh);
+      });
+    }
+    if (meshes.length === 0) return null;
+
+    this.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+    const hits = this.raycaster.intersectObjects(meshes, false);
+    for (const h of hits) {
+      const p = h.object.userData.signaturePlacement as SignaturePlacement | undefined;
+      if (p && h.uv) {
+        return { hit: h, placement: p };
+      }
+    }
+    return null;
+  }
+
   private onPointerDown = (e: PointerEvent): void => {
     this.downPt.x = e.clientX;
     this.downPt.y = e.clientY;
+
+    if (this.activeTab === 'sign' && this.currentSig && e.button === 0) {
+      const targetPlacement = this.dragSignatureLock ? this.currentSig.placement : undefined;
+      const found = this.raycastVisibleDecals(e.clientX, e.clientY, targetPlacement);
+      if (found && found.hit.uv) {
+        const { placement } = found;
+        const uv = found.hit.uv;
+        const layer = this.currentSig.zones?.[placement];
+        if (!hasLayerContent(layer)) return;
+
+        const padRatio = e.pointerType === 'touch' ? 0.12 : 0.075;
+        const canGrab =
+          this.dragSignatureLock ||
+          this.sigController.isUvNearSignature(placement, uv.x, uv.y, padRatio);
+
+        if (canGrab && layer) {
+          const spec = this.sigController.getActiveFrameSpec(placement);
+          this.isDraggingSig = true;
+          this.dragPlacement = placement;
+          this.dragPointerId = e.pointerId;
+          this.controls.enabled = false;
+          this.camTween.active = false;
+          this.dragStartCanvas.x = uv.x * spec.texW;
+          this.dragStartCanvas.y = uv.y * spec.texH;
+          this.dragStartOffset.x = layer.x;
+          this.dragStartOffset.y = layer.y;
+          this.dragLatestOffset.x = layer.x;
+          this.dragLatestOffset.y = layer.y;
+          this.renderer.domElement.style.cursor = 'grabbing';
+          try {
+            this.renderer.domElement.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          this.callbacks.onSignatureDraggingChange?.(true, placement);
+          return;
+        }
+      }
+    }
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (this.isDraggingSig && this.currentSig) {
+      const found = this.raycastVisibleDecals(e.clientX, e.clientY, this.dragPlacement);
+      if (!found || !found.hit.uv) return;
+
+      const spec = this.sigController.getActiveFrameSpec(this.dragPlacement);
+      const curCanvasX = found.hit.uv.x * spec.texW;
+      const curCanvasY = found.hit.uv.y * spec.texH;
+
+      const deltaX = (curCanvasX - this.dragStartCanvas.x) / spec.offsetScaleX;
+      const deltaY = -(curCanvasY - this.dragStartCanvas.y) / spec.offsetScaleY;
+
+      const nextX = Math.round(clamp(this.dragStartOffset.x + deltaX, -160, 160));
+      const nextY = Math.round(clamp(this.dragStartOffset.y + deltaY, -150, 150));
+
+      if (nextX !== this.dragLatestOffset.x || nextY !== this.dragLatestOffset.y) {
+        this.dragLatestOffset.x = nextX;
+        this.dragLatestOffset.y = nextY;
+        const prevLayer = this.currentSig.zones[this.dragPlacement];
+        const nextLayer: SignatureZoneLayer = { ...prevLayer, x: nextX, y: nextY };
+        this.currentSig = {
+          ...this.currentSig,
+          zones: { ...this.currentSig.zones, [this.dragPlacement]: nextLayer },
+          ...(this.currentSig.placement === this.dragPlacement ? { x: nextX, y: nextY } : {}),
+        };
+        this.sigController.scheduleRedrawZone(this.dragPlacement, nextLayer, () => this.requestRender());
+        this.callbacks.onSignatureDrag?.(this.dragPlacement, nextX, nextY, false);
+      }
+      return;
+    }
+
+    if (e.pointerType === 'mouse' && this.activeTab === 'sign' && this.currentSig) {
+      const now = performance.now();
+      if (now - this.lastHoverCheckAt < 45) return;
+      this.lastHoverCheckAt = now;
+
+      const found = this.raycastVisibleDecals(e.clientX, e.clientY);
+      const hoveringSig = Boolean(
+        found &&
+          found.hit.uv &&
+          hasLayerContent(this.currentSig.zones?.[found.placement]) &&
+          (this.dragSignatureLock ||
+            this.sigController.isUvNearSignature(found.placement, found.hit.uv.x, found.hit.uv.y, 0.075))
+      );
+      this.renderer.domElement.style.cursor = hoveringSig ? 'move' : '';
+    } else if (this.renderer.domElement.style.cursor) {
+      this.renderer.domElement.style.cursor = '';
+    }
   };
 
   private onPointerUp = (e: PointerEvent): void => {
+    if (this.isDraggingSig) {
+      const placement = this.dragPlacement;
+      this.isDraggingSig = false;
+      this.controls.enabled = true;
+      this.renderer.domElement.style.cursor = '';
+      if (this.dragPointerId !== null) {
+        try {
+          this.renderer.domElement.releasePointerCapture(this.dragPointerId);
+        } catch {
+          // ignore
+        }
+        this.dragPointerId = null;
+      }
+      if (this.currentSig) {
+        const layer = this.currentSig.zones[placement];
+        if (layer) {
+          this.sigController.redrawZoneHiResNow(placement, layer);
+          this.requestRender();
+        }
+      }
+      this.callbacks.onSignatureDrag?.(placement, this.dragLatestOffset.x, this.dragLatestOffset.y, true);
+      this.callbacks.onSignatureDraggingChange?.(false, placement);
+      return;
+    }
+
     if (Math.hypot(e.clientX - this.downPt.x, e.clientY - this.downPt.y) > 5 || !this.activeCarRoot) {
       return;
     }
+
+    if (this.activeTab === 'sign') return;
+
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -277,7 +469,6 @@ export class Studio3DEngine {
       let activeMotion = false;
 
       if (this.camTween.active) {
-        // Frame-rate independent exponential smoothing (silky on 60Hz, 120Hz, 144Hz!)
         const alpha = 1 - Math.exp(-8.5 * dt);
         this.camera.position.lerp(this.camTween.pos, alpha);
         this.controls.target.lerp(this.camTween.target, alpha);
@@ -339,11 +530,12 @@ export class Studio3DEngine {
     sig: SignatureState
   ): Promise<void> {
     this.activeModel = modelCode;
+    this.currentSig = sig;
     const mySeq = ++this.loadSeq;
 
     const cached = this.loadedGroups[modelCode];
     if (cached) {
-      this.attachGroup(cached.group, modelCode, cached.fileName, cached.isFallback, paint, finish, sig);
+      this.attachGroup(cached, modelCode, paint, finish, sig);
       return;
     }
 
@@ -365,7 +557,6 @@ export class Studio3DEngine {
         this.callbacks.onLoadingChange?.(true, `Đang hoàn thiện bề mặt sơn ${modelCode}...`, 92);
         await nextFrame();
 
-        // Slice buffer so DRACOLoader worker transfer never detaches a shared inFlightLoads buffer
         const safeBuffer = fetched.buffer.slice(0);
         const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
           this.gltfLoader.parse(safeBuffer, '', resolve, reject);
@@ -374,17 +565,27 @@ export class Studio3DEngine {
         if (mySeq !== this.loadSeq || this.disposed) return;
 
         await nextFrame();
-        const prepared = this.prepareGltfScene(gltf.scene, modelCode, paintZones, meta.realLengthMeters);
+        const { group: prepared, decals } = this.prepareGltfScene(
+          gltf.scene,
+          modelCode,
+          paintZones,
+          meta.realLengthMeters
+        );
 
-        // Pre-compile shaders off-frame to eliminate first-frame stutter when switching models!
         this.scene.add(prepared);
         this.renderer.compile(this.scene, this.camera);
         this.scene.remove(prepared);
 
         if (mySeq !== this.loadSeq || this.disposed) return;
 
-        this.loadedGroups[modelCode] = { group: prepared, fileName: fetched.fileName, isFallback: false };
-        this.attachGroup(prepared, modelCode, fetched.fileName, false, paint, finish, sig);
+        const entry: LoadedModelEntry = {
+          group: prepared,
+          decals,
+          fileName: fetched.fileName,
+          isFallback: false,
+        };
+        this.loadedGroups[modelCode] = entry;
+        this.attachGroup(entry, modelCode, paint, finish, sig);
         this.callbacks.onLoadingChange?.(false, '', 100);
         this.scheduleAlternatePrefetch(modelCode);
         return;
@@ -395,15 +596,21 @@ export class Studio3DEngine {
 
     if (mySeq !== this.loadSeq || this.disposed) return;
 
-    const fallbackGroup = buildProceduralFallbackCar(
+    const fallback = buildProceduralFallbackCar(
       modelCode,
       paintZones,
       this.sharedMaterials,
-      this.sigController.material
+      this.sigController.materials
     );
     const label = `${modelCode} · Mẫu 3D Dự Phòng`;
-    this.loadedGroups[modelCode] = { group: fallbackGroup, fileName: label, isFallback: true };
-    this.attachGroup(fallbackGroup, modelCode, label, true, paint, finish, sig);
+    const entry: LoadedModelEntry = {
+      group: fallback.group,
+      decals: fallback.decals,
+      fileName: label,
+      isFallback: true,
+    };
+    this.loadedGroups[modelCode] = entry;
+    this.attachGroup(entry, modelCode, paint, finish, sig);
     this.callbacks.onLoadingChange?.(false, '', 100);
   }
 
@@ -412,30 +619,39 @@ export class Studio3DEngine {
     modelCode: ModelId,
     paintZones: ReturnType<PaintMaterialManager['ensureForModel']>,
     realLengthMeters: number
-  ): THREE.Group {
+  ): { group: THREE.Group; decals: SignatureDecalMap } {
     const wrapper = new THREE.Group();
     wrapper.name = `Wrapper_${modelCode}`;
 
-    const hoodMeshes = assignPaintZonesForGltfScene(gltfScene, modelCode, paintZones, this.sharedMaterials);
-    normalizeVehicleOrientationAndScale(gltfScene, hoodMeshes, realLengthMeters);
+    const assignedZones = assignPaintZonesForGltfScene(gltfScene, modelCode, paintZones, this.sharedMaterials);
+    normalizeVehicleOrientationAndScale(gltfScene, assignedZones.hoodMeshes, realLengthMeters);
     wrapper.add(gltfScene);
 
     stripUnwantedBadgesInWrapperSpace(wrapper, modelCode);
     attachAuthenticEmblemsToWrapper(wrapper, modelCode, this.emblems);
 
-    if (hoodMeshes.length > 0) {
-      const autoDecal = buildAutoHoodDecalMesh(wrapper, hoodMeshes, this.sigController.material);
-      if (autoDecal) wrapper.add(autoDecal);
-    }
+    const decals = buildAllSignatureDecalMeshes(wrapper, assignedZones, this.sigController.materials);
+    Object.values(decals).forEach((d) => {
+      if (d) wrapper.add(d.mesh);
+    });
 
-    return wrapper;
+    return { group: wrapper, decals };
+  }
+
+  /** Bật hiển thị ĐỒNG THỜI tất cả các vùng hiện đang có chữ hoặc hình vẽ! */
+  private syncDecalVisibilities(sig: SignatureState): void {
+    this.sigController.setSurfaceAspects(this.activeDecals);
+    ALL_SIGNATURE_PLACEMENTS.forEach((p) => {
+      const surf = this.activeDecals[p];
+      if (!surf) return;
+      const layer = sig.zones?.[p] || (p === sig.placement ? sig : undefined);
+      surf.mesh.visible = hasLayerContent(layer);
+    });
   }
 
   private attachGroup(
-    group: THREE.Group,
+    entry: LoadedModelEntry,
     modelCode: ModelId,
-    fileName: string,
-    isFallback: boolean,
     paint: CarPaintConfig,
     finish: FinishType,
     sig: SignatureState
@@ -443,12 +659,23 @@ export class Studio3DEngine {
     if (this.activeCarRoot) {
       this.scene.remove(this.activeCarRoot);
     }
-    this.activeCarRoot = group;
-    this.scene.add(group);
+    this.activeCarRoot = entry.group;
+    this.activeDecals = entry.decals;
+    this.currentSig = sig;
+    this.scene.add(entry.group);
     this.paintManager.applyPaint(modelCode, paint, finish);
-    this.sigController.redrawHiResNow(sig);
-    this.callbacks.onModelReady?.(modelCode, fileName, isFallback);
+    this.syncDecalVisibilities(sig);
+    this.sigController.redrawAllHiResNow(sig);
+    this.callbacks.onModelReady?.(modelCode, entry.fileName, entry.isFallback);
     this.requestRender();
+  }
+
+  setInteractionMode(activeTab: CustomTab, dragLock: boolean): void {
+    this.activeTab = activeTab;
+    this.dragSignatureLock = dragLock;
+    if (activeTab !== 'sign' && this.renderer.domElement.style.cursor) {
+      this.renderer.domElement.style.cursor = '';
+    }
   }
 
   updatePaint(modelCode: ModelId, paint: CarPaintConfig, finish: FinishType): void {
@@ -457,7 +684,21 @@ export class Studio3DEngine {
   }
 
   updateSignature(sig: SignatureState): void {
-    this.sigController.scheduleRedraw(sig, () => this.requestRender());
+    this.currentSig = sig;
+    this.syncDecalVisibilities(sig);
+    this.sigController.scheduleRedrawAll(sig, () => this.requestRender());
+  }
+
+  updateLiveZoneSignature(placement: SignaturePlacement, draftLayer: SignatureZoneLayer): void {
+    if (this.currentSig) {
+      this.currentSig = {
+        ...this.currentSig,
+        zones: { ...this.currentSig.zones, [placement]: draftLayer },
+        ...(this.currentSig.placement === placement ? draftLayer : {}),
+      };
+      this.syncDecalVisibilities(this.currentSig);
+    }
+    this.sigController.scheduleRedrawZone(placement, draftLayer, () => this.requestRender());
   }
 
   setAutoRotate(enabled: boolean): void {
@@ -498,39 +739,44 @@ export class Studio3DEngine {
     finish: FinishType,
     sig: SignatureState
   ): Promise<{ dataUrl: string; blob: Blob }> {
+    this.currentSig = sig;
     this.paintManager.applyPaint(modelCode, paint, finish);
-    this.sigController.redrawHiResNow(sig);
+    this.syncDecalVisibilities(sig);
+    this.sigController.redrawAllHiResNow(sig);
     this.controls.update();
+
+    const prevSize = new THREE.Vector2();
+    this.renderer.getSize(prevSize);
+    const prevPixelRatio = this.renderer.getPixelRatio();
+    const prevAspect = this.camera.aspect;
+
+    const exportW = Math.max(1920, Math.round(prevSize.x * prevPixelRatio));
+    const exportH = Math.max(1080, Math.round(exportW * (9 / 16)));
+    const finalW = Math.min(2560, exportW);
+    const finalH = Math.max(1080, Math.round(finalW * (exportH / exportW)));
+
     this.scene.background = null;
     this.renderer.setClearColor(0x000000, 0);
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(finalW, finalH, false);
+    this.camera.aspect = finalW / finalH;
+    this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
 
     const srcCanvas = this.renderer.domElement;
-    // 1280px wide preserves crisp retina quality while cutting PNG upload payload ~35% on event 4G
-    const maxW = 1280;
-    let outCanvas: HTMLCanvasElement = srcCanvas;
-
-    if (srcCanvas.width > maxW) {
-      const ratio = maxW / srcCanvas.width;
-      const resized = document.createElement('canvas');
-      resized.width = maxW;
-      resized.height = Math.round(srcCanvas.height * ratio);
-      const rCtx = resized.getContext('2d');
-      if (rCtx) {
-        rCtx.imageSmoothingEnabled = true;
-        rCtx.imageSmoothingQuality = 'high';
-        rCtx.drawImage(srcCanvas, 0, 0, resized.width, resized.height);
-        outCanvas = resized;
-      }
-    }
-
-    const dataUrl = outCanvas.toDataURL('image/png');
+    const dataUrl = srcCanvas.toDataURL('image/png');
     const blob = await new Promise<Blob>((resolve, reject) => {
-      outCanvas.toBlob((b) => {
+      srcCanvas.toBlob((b) => {
         if (b) resolve(b);
         else reject(new Error('Không thể kết xuất tệp PNG'));
       }, 'image/png');
     });
+
+    this.renderer.setPixelRatio(prevPixelRatio);
+    this.renderer.setSize(prevSize.x, prevSize.y, false);
+    this.camera.aspect = prevAspect;
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
 
     return { dataUrl, blob };
   }
@@ -543,8 +789,10 @@ export class Studio3DEngine {
     this.intersectionObserver.disconnect();
 
     const dom = this.renderer.domElement;
-    dom.removeEventListener('pointerdown', this.onPointerDown);
+    dom.removeEventListener('pointerdown', this.onPointerDown, true);
+    dom.removeEventListener('pointermove', this.onPointerMove);
     dom.removeEventListener('pointerup', this.onPointerUp);
+    dom.removeEventListener('pointercancel', this.onPointerUp);
     dom.removeEventListener('webglcontextlost', this.onContextLost);
     dom.removeEventListener('webglcontextrestored', this.onContextRestored);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);

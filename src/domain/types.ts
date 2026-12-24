@@ -1,7 +1,8 @@
 export type ModelId = 'V23' | 'V27';
 export type PaintZone = 'hood' | 'doors' | 'body';
 export type FinishType = 'metallic' | 'satin' | 'matte';
-export type CameraPresetId = 'front34' | 'front' | 'side' | 'hood' | 'rear34';
+export type CameraPresetId = 'front34' | 'front' | 'side' | 'hood' | 'rear34' | 'doorLeft' | 'doorRight' | 'rear';
+export type SignaturePlacement = 'hood' | 'doorLeft' | 'doorRight' | 'rear';
 export type SignatureMode = 'draw' | 'type';
 export type SignatureFont = 'Great Vibes' | 'Alex Brush' | 'Allura';
 export type CustomTab = 'paint' | 'sign';
@@ -29,7 +30,7 @@ export interface SignatureStroke {
   points: StrokePoint[];
 }
 
-export interface SignatureState {
+export interface SignatureZoneLayer {
   mode: SignatureMode;
   strokes: SignatureStroke[];
   text: string;
@@ -40,6 +41,11 @@ export interface SignatureState {
   y: number;
   scale: number;
   rot: number;
+}
+
+export interface SignatureState extends SignatureZoneLayer {
+  placement: SignaturePlacement;
+  zones: Record<SignaturePlacement, SignatureZoneLayer>;
 }
 
 export interface CameraPose {

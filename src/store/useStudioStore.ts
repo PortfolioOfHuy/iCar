@@ -9,8 +9,10 @@ import type {
   PaintZone,
   SignatureFont,
   SignatureMode,
+  SignaturePlacement,
   SignatureState,
   SignatureStroke,
+  SignatureZoneLayer,
   ToastKind,
 } from '../domain/types';
 import { createDefaultCarPaint, findColorNameByHex } from '../domain/paints';
@@ -49,6 +51,55 @@ export interface ToastMessage {
   kind: ToastKind;
 }
 
+export function createEmptyZoneLayer(): SignatureZoneLayer {
+  return {
+    mode: 'draw',
+    strokes: [],
+    text: '',
+    fontFamily: 'Great Vibes',
+    color: '#FFFFFF',
+    width: 5,
+    x: 0,
+    y: 0,
+    scale: 1,
+    rot: 0,
+  };
+}
+
+export function hasLayerContent(layer: SignatureZoneLayer | undefined): boolean {
+  if (!layer) return false;
+  return (
+    (layer.mode === 'type' && layer.text.trim().length > 0) ||
+    (layer.mode === 'draw' && layer.strokes.length > 0)
+  );
+}
+
+export function createInitialSignatureState(): SignatureState {
+  const hood = createEmptyZoneLayer();
+  return {
+    placement: 'hood',
+    ...hood,
+    zones: {
+      hood,
+      doorLeft: createEmptyZoneLayer(),
+      doorRight: createEmptyZoneLayer(),
+      rear: createEmptyZoneLayer(),
+    },
+  };
+}
+
+function syncSignatureState(
+  zones: Record<SignaturePlacement, SignatureZoneLayer>,
+  placement: SignaturePlacement
+): SignatureState {
+  const active = zones[placement] || createEmptyZoneLayer();
+  return {
+    placement,
+    ...active,
+    zones,
+  };
+}
+
 interface StudioStore {
   model: ModelId;
   activeZone: PaintZone;
@@ -60,6 +111,8 @@ interface StudioStore {
   cameraRequest: { view: CameraPresetId; seq: number } | null;
 
   cars: Record<ModelId, CarPaintConfig>;
+  finishesByModel: Record<ModelId, FinishType>;
+  sigsByModel: Record<ModelId, SignatureState>;
   sig: SignatureState;
 
   loadingModel: boolean;
@@ -85,18 +138,25 @@ interface StudioStore {
   toggleAlphaGrid: () => void;
   requestCameraView: (view: CameraPresetId) => void;
 
+  setSigPlacement: (placement: SignaturePlacement) => void;
   setSigMode: (mode: SignatureMode) => void;
   setSigText: (text: string) => void;
   setSigFont: (font: SignatureFont) => void;
   setSigColor: (hex: string) => void;
   setSigWidth: (width: number) => void;
-  setSigTransform: (patch: Partial<Pick<SignatureState, 'x' | 'y' | 'scale' | 'rot'>>) => void;
+  setSigTransform: (
+    patch: Partial<Pick<SignatureZoneLayer, 'x' | 'y' | 'scale' | 'rot'>>,
+    targetPlacement?: SignaturePlacement
+  ) => void;
   flipSig180: () => void;
   resetSigTransform: () => void;
   setSigStrokes: (strokes: SignatureStroke[]) => void;
   undoSigStroke: () => void;
   clearSignature: (silent?: boolean) => void;
+  clearAllSignatureZones: (silent?: boolean) => void;
   resetCarToFactory: () => void;
+  dragSignatureLock: boolean;
+  setDragSignatureLock: (locked: boolean) => void;
 
   setLoadingState: (loading: boolean, text?: string, progress?: number) => void;
   setModelBadge: (label: string, isFallback?: boolean) => void;
@@ -108,20 +168,29 @@ interface StudioStore {
   dismissToast: () => void;
 }
 
-const initialSig = (): SignatureState => ({
-  mode: 'draw',
-  strokes: [],
-  text: '',
-  fontFamily: 'Great Vibes',
-  color: '#FFFFFF',
-  width: 5,
-  x: 0,
-  y: 0,
-  scale: 1,
-  rot: 0,
-});
-
 let toastSeq = 0;
+
+function updateZoneLayer(
+  s: StudioStore,
+  updater: (prev: SignatureZoneLayer) => SignatureZoneLayer,
+  overridePlacement?: SignaturePlacement
+): Partial<StudioStore> {
+  const target = overridePlacement || s.sig.placement || 'hood';
+  const prevLayer = s.sig.zones[target] || createEmptyZoneLayer();
+  const nextLayer = updater(prevLayer);
+  const nextZones: Record<SignaturePlacement, SignatureZoneLayer> = {
+    ...s.sig.zones,
+    [target]: nextLayer,
+  };
+  const nextSig = syncSignatureState(nextZones, s.sig.placement);
+  return {
+    sig: nextSig,
+    sigsByModel: {
+      ...s.sigsByModel,
+      [s.model]: nextSig,
+    },
+  };
+}
 
 export const useStudioStore = create<StudioStore>((set, get) => ({
   model: 'V23',
@@ -137,7 +206,16 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
     V23: createDefaultCarPaint('V23'),
     V27: createDefaultCarPaint('V27'),
   },
-  sig: initialSig(),
+  finishesByModel: {
+    V23: 'metallic',
+    V27: 'metallic',
+  },
+  sigsByModel: {
+    V23: createInitialSignatureState(),
+    V27: createInitialSignatureState(),
+  },
+  sig: createInitialSignatureState(),
+  dragSignatureLock: false,
 
   loadingModel: true,
   loadingText: 'Đang khởi tạo Studio 3D CAD...',
@@ -151,7 +229,12 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
 
   toast: null,
 
-  setModel: (model) => set({ model }),
+  setModel: (model) =>
+    set((s) => ({
+      model,
+      finish: s.finishesByModel[model],
+      sig: s.sigsByModel[model],
+    })),
 
   setActiveZone: (zone, switchTab = true) =>
     set((s) => ({
@@ -189,10 +272,17 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         },
       },
     });
-    get().notifyToast(`Đã đồng bộ màu "${cur.name}" cho toàn bộ xe!`, 'success');
+    get().notifyToast(`Đã đồng bộ màu "${cur.name}" cho toàn bộ xe iCAUR ${s.model}!`, 'success');
   },
 
-  setFinish: (finish) => set({ finish }),
+  setFinish: (finish) =>
+    set((s) => ({
+      finish,
+      finishesByModel: {
+        ...s.finishesByModel,
+        [s.model]: finish,
+      },
+    })),
 
   toggleAutoRotate: () => set((s) => ({ autoRotate: !s.autoRotate })),
   setAutoRotate: (v) => set({ autoRotate: v }),
@@ -205,67 +295,112 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
       cameraRequest: { view, seq: (s.cameraRequest?.seq || 0) + 1 },
     })),
 
-  setSigMode: (mode) => set((s) => ({ sig: { ...s.sig, mode } })),
-  setSigText: (text) => set((s) => ({ sig: { ...s.sig, text: text.slice(0, 26) } })),
-  setSigFont: (fontFamily) => set((s) => ({ sig: { ...s.sig, fontFamily } })),
-
-  setSigColor: (color) =>
-    set((s) => ({
-      sig: {
-        ...s.sig,
-        color,
-        strokes: s.sig.strokes.map((st) => ({ ...st, color })),
-      },
-    })),
-
-  setSigWidth: (width) => set((s) => ({ sig: { ...s.sig, width } })),
-
-  setSigTransform: (patch) => set((s) => ({ sig: { ...s.sig, ...patch } })),
-
-  flipSig180: () =>
+  /** Chuyển sang vùng chỉnh sửa khác — GIỮ NGUYÊN toàn bộ chữ/nét vẽ đã tạo ở các vùng kia! */
+  setSigPlacement: (placement) =>
     set((s) => {
-      const cur = s.sig.rot;
-      const next = cur > 0 ? cur - 180 : cur + 180;
-      return { sig: { ...s.sig, rot: next } };
+      const targetLayer = s.sig.zones[placement] || createEmptyZoneLayer();
+      // Nếu vùng mới chưa có nội dung, đồng bộ mode hiện tại (Nhập chữ / Vẽ tự do) cho tiện thao tác
+      const nextZones = !hasLayerContent(targetLayer)
+        ? {
+            ...s.sig.zones,
+            [placement]: { ...targetLayer, mode: s.sig.mode, color: s.sig.color },
+          }
+        : s.sig.zones;
+      const nextSig = syncSignatureState(nextZones, placement);
+      return {
+        sig: nextSig,
+        sigsByModel: {
+          ...s.sigsByModel,
+          [s.model]: nextSig,
+        },
+      };
     }),
 
-  resetSigTransform: () =>
-    set((s) => ({ sig: { ...s.sig, x: 0, y: 0, scale: 1, rot: 0 } })),
+  setDragSignatureLock: (dragSignatureLock) => set({ dragSignatureLock }),
 
-  setSigStrokes: (strokes) => set((s) => ({ sig: { ...s.sig, strokes } })),
+  setSigMode: (mode) => set((s) => updateZoneLayer(s, (prev) => ({ ...prev, mode }))),
+
+  setSigText: (text) =>
+    set((s) => updateZoneLayer(s, (prev) => ({ ...prev, text: text.slice(0, 26) }))),
+
+  setSigFont: (fontFamily) => set((s) => updateZoneLayer(s, (prev) => ({ ...prev, fontFamily }))),
+
+  setSigColor: (color) =>
+    set((s) =>
+      updateZoneLayer(s, (prev) => ({
+        ...prev,
+        color,
+        strokes: prev.strokes.map((st) => ({ ...st, color })),
+      }))
+    ),
+
+  setSigWidth: (width) => set((s) => updateZoneLayer(s, (prev) => ({ ...prev, width }))),
+
+  setSigTransform: (patch, targetPlacement) =>
+    set((s) => updateZoneLayer(s, (prev) => ({ ...prev, ...patch }), targetPlacement)),
+
+  flipSig180: () =>
+    set((s) =>
+      updateZoneLayer(s, (prev) => {
+        const cur = prev.rot;
+        const next = cur > 0 ? cur - 180 : cur + 180;
+        return { ...prev, rot: next };
+      })
+    ),
+
+  resetSigTransform: () =>
+    set((s) => updateZoneLayer(s, (prev) => ({ ...prev, x: 0, y: 0, scale: 1, rot: 0 }))),
+
+  setSigStrokes: (strokes) => set((s) => updateZoneLayer(s, (prev) => ({ ...prev, strokes }))),
 
   undoSigStroke: () =>
-    set((s) => ({
-      sig: {
-        ...s.sig,
-        strokes: s.sig.strokes.slice(0, -1),
-      },
-    })),
+    set((s) => updateZoneLayer(s, (prev) => ({ ...prev, strokes: prev.strokes.slice(0, -1) }))),
 
   clearSignature: (silent = false) => {
-    set((s) => ({
-      sig: {
-        ...s.sig,
-        strokes: [],
-        text: '',
-      },
-    }));
+    set((s) => updateZoneLayer(s, (prev) => ({ ...prev, strokes: [], text: '' })));
     if (!silent) {
-      get().notifyToast('Đã xóa chữ ký trên Nắp Capo', 'info');
+      get().notifyToast('Đã xóa chữ ký trên vùng đang chọn', 'info');
     }
   },
 
+  clearAllSignatureZones: (silent = false) => {
+    const fresh = createInitialSignatureState();
+    set((s) => ({
+      sig: fresh,
+      sigsByModel: {
+        ...s.sigsByModel,
+        [s.model]: fresh,
+      },
+    }));
+    if (!silent) {
+      get().notifyToast('Đã xóa toàn bộ chữ ký trên các vùng xe', 'info');
+    }
+  },
+
+  /** Chỉ khôi phục màu sơn, chất liệu & chữ ký của MẪU XE ĐANG CHỌN — giữ nguyên thiết kế của xe còn lại */
   resetCarToFactory: () => {
+    const s = get();
+    const currentModel = s.model;
+    const freshSig = createInitialSignatureState();
     set({
       cars: {
-        V23: createDefaultCarPaint('V23'),
-        V27: createDefaultCarPaint('V27'),
+        ...s.cars,
+        [currentModel]: createDefaultCarPaint(currentModel),
       },
       finish: 'metallic',
-      sig: initialSig(),
+      finishesByModel: {
+        ...s.finishesByModel,
+        [currentModel]: 'metallic',
+      },
+      sig: freshSig,
+      sigsByModel: {
+        ...s.sigsByModel,
+        [currentModel]: freshSig,
+      },
+      dragSignatureLock: false,
     });
     get().requestCameraView('front34');
-    get().notifyToast('Đã khôi phục cấu hình màu mặc định!', 'info');
+    get().notifyToast(`Đã khôi phục mặc định cho iCAUR ${currentModel}!`, 'info');
   },
 
   setLoadingState: (loadingModel, loadingText, loadingProgress) =>

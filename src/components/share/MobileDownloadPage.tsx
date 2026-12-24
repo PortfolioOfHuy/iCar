@@ -33,11 +33,11 @@ export function MobileDownloadPage({ imageUrl, model, fileName, onGoToStudio }: 
           <IcaurWordmark header className="!h-[18px]" />
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <p className="eyebrow">BẢN CUSTOM 3D ĐỘC BẢN</p>
-          <h1 className="text-lg font-semibold text-white">Ảnh iCAUR {model} đã sẵn sàng</h1>
-          <p className="text-[12.5px] text-[#e4d6cd]/70">
-            Nhấn nút bên dưới để lưu ảnh PNG nền trong suốt về điện thoại.
+          <h1 className="text-xl font-semibold text-white">Ảnh iCAUR {model} đã sẵn sàng</h1>
+          <p className="text-[13.5px] text-[#e4d6cd]/85">
+            Nhấn nút bên dưới để lưu ảnh PNG nền trong suốt Full HD về điện thoại.
           </p>
         </div>
 
@@ -67,7 +67,7 @@ export function MobileDownloadPage({ imageUrl, model, fileName, onGoToStudio }: 
             type="button"
             disabled={downloading || imgError}
             onClick={handleDownload}
-            className="w-full cta-primary h-[46px] px-5 rounded-lg text-[13px] inline-flex items-center justify-center gap-2"
+            className="w-full cta-primary h-[50px] px-5 rounded-xl text-[13px] inline-flex items-center justify-center gap-2"
           >
             {downloading ? (
               <>

@@ -7,10 +7,10 @@ interface FooterProps {
 
 export function Footer({ onSelectModel }: FooterProps) {
   return (
-    <footer className="bg-[#120f0e] border-t border-[#e4d6cd]/15 py-10 px-4 sm:px-6 lg:px-8 text-[12.5px] text-[#e4d6cd]/65">
+    <footer className="bg-[#120f0e] border-t border-[#e4d6cd]/18 py-10 px-4 sm:px-6 lg:px-8 text-[13.5px] text-[#e4d6cd]/80">
       <div className="max-w-[1320px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
         <div className="space-y-2">
-          <IcaurWordmark header className="!h-[16px]" />
+          <IcaurWordmark header className="!h-[17px]" />
           <p>© 2026 iCAUR Việt Nam — Công ty TNHH Thương mại GEL-O&amp;J.</p>
         </div>
 

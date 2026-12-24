@@ -79,29 +79,31 @@
 }
 
 .eyebrow {
-  letter-spacing: 0.22em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--gold);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
-/* Primary Showroom Action Button — Ver 23 Signature iCAUR Orange */
+/* Primary Showroom Action Button — Ver 23 Signature iCAUR Orange (Crisp All-Caps) */
 .cta-primary {
   background-color: var(--orange);
   color: #ffffff;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 0.2s ease, filter 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 0.25s cubic-bezier(0.2, 0.7, 0.3, 1), filter 0.2s ease;
 }
 
 .cta-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
   filter: brightness(1.06);
-  box-shadow: 0 10px 28px rgba(243, 112, 33, 0.32);
+  box-shadow: 0 12px 30px rgba(243, 112, 33, 0.36);
 }
 
 .cta-primary:active:not(:disabled) {
-  transform: scale(0.99);
+  transform: translateY(0) scale(0.99);
 }
 
 .cta-primary:disabled {

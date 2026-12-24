@@ -4,6 +4,7 @@ import type {
   FinishType,
   ModelId,
   SignatureFont,
+  SignaturePlacement,
   SignatureState,
   SignatureStroke,
 } from './types';
@@ -81,27 +82,31 @@ export function buildFallbackDesignHashParams(input: EncodedDesignInput): URLSea
   }
 
   const s = input.sig;
-  if (s.mode === 'type' && s.text.trim()) {
+  const activeLayer = s.zones?.[s.placement] || s;
+  if (s.placement && s.placement !== 'hood') {
+    p.set('sp', s.placement);
+  }
+  if (activeLayer.mode === 'type' && activeLayer.text.trim()) {
     p.set('sm', 't');
-    p.set('st', s.text.trim().slice(0, 26));
-    p.set('sf', s.fontFamily);
-    p.set('sc', s.color.replace('#', ''));
-    p.set('sw', String(s.width));
-    p.set('sx', String(s.x));
-    p.set('sy', String(s.y));
-    p.set('ss', String(Math.round(s.scale * 100)));
-    p.set('sr', String(s.rot));
-  } else if (s.mode === 'draw' && s.strokes.length > 0) {
-    const compact = encodeStrokesCompact(s.strokes);
+    p.set('st', activeLayer.text.trim().slice(0, 26));
+    p.set('sf', activeLayer.fontFamily);
+    p.set('sc', activeLayer.color.replace('#', ''));
+    p.set('sw', String(activeLayer.width));
+    p.set('sx', String(activeLayer.x));
+    p.set('sy', String(activeLayer.y));
+    p.set('ss', String(Math.round(activeLayer.scale * 100)));
+    p.set('sr', String(activeLayer.rot));
+  } else if (activeLayer.mode === 'draw' && activeLayer.strokes.length > 0) {
+    const compact = encodeStrokesCompact(activeLayer.strokes);
     if (compact.length <= 700) {
       p.set('sm', 'd');
       p.set('sd', compact);
-      p.set('sc', s.color.replace('#', ''));
-      p.set('sw', String(s.width));
-      p.set('sx', String(s.x));
-      p.set('sy', String(s.y));
-      p.set('ss', String(Math.round(s.scale * 100)));
-      p.set('sr', String(s.rot));
+      p.set('sc', activeLayer.color.replace('#', ''));
+      p.set('sw', String(activeLayer.width));
+      p.set('sx', String(activeLayer.x));
+      p.set('sy', String(activeLayer.y));
+      p.set('ss', String(Math.round(activeLayer.scale * 100)));
+      p.set('sr', String(activeLayer.rot));
     }
   }
 
@@ -141,6 +146,10 @@ export function decodeDesignFromParams(params: URLSearchParams): DecodedDesignPa
     scale: (Number.parseInt(params.get('ss') || '100', 10) || 100) / 100,
     rot: Number.parseInt(params.get('sr') || '0', 10) || 0,
   };
+  const sp = params.get('sp');
+  if (sp === 'hood' || sp === 'doorLeft' || sp === 'doorRight' || sp === 'rear') {
+    sig.placement = sp as SignaturePlacement;
+  }
   const sc = params.get('sc');
   if (sc) sig.color = `#${sc}`;
 

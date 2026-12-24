@@ -202,12 +202,36 @@ export function validateCustomerForm(input: {
   return errors;
 }
 
+const PLACEMENT_TEXT: Record<SignatureState['placement'], string> = {
+  hood: 'Nắp Capo',
+  doorLeft: 'Cửa Trái',
+  doorRight: 'Cửa Phải',
+  rear: 'Cốp Sau',
+};
+
 export function formatSignatureSummary(sig: SignatureState): string {
+  const parts: string[] = [];
+  const zones = sig.zones;
+  if (zones) {
+    (['hood', 'doorLeft', 'doorRight', 'rear'] as Array<SignatureState['placement']>).forEach((key) => {
+      const layer = zones[key];
+      if (!layer) return;
+      const zName = PLACEMENT_TEXT[key];
+      if (layer.mode === 'type' && layer.text.trim()) {
+        parts.push(`${zName}: "${layer.text.trim()}"`);
+      } else if (layer.mode === 'draw' && layer.strokes.length > 0) {
+        parts.push(`${zName}: Ký tay (${layer.strokes.length} nét)`);
+      }
+    });
+  }
+  if (parts.length > 0) return parts.join(' · ');
+
+  const zoneLabel = PLACEMENT_TEXT[sig.placement || 'hood'] || 'Nắp Capo';
   if (sig.mode === 'type' && sig.text.trim()) {
-    return `Chữ: "${sig.text.trim()}" (${sig.fontFamily})`;
+    return `${zoneLabel}: "${sig.text.trim()}"`;
   }
   if (sig.mode === 'draw' && sig.strokes.length > 0) {
-    return `Ký tay (${sig.strokes.length} nét)`;
+    return `${zoneLabel}: Ký tay (${sig.strokes.length} nét)`;
   }
   return 'Không có';
 }
@@ -305,7 +329,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 export async function uploadExportedPngToHost(blob: Blob, modelCode: ModelId): Promise<UploadImageResult> {
   const stamp = `${Date.now().toString(36)}-${randomToken(5)}`;
   const fileName = `iCAUR-${modelCode}-3D-Custom-${stamp}.png`;
-  const UPLOAD_TIMEOUT_MS = 12000;
+  const UPLOAD_TIMEOUT_MS = 18000;
 
   // Priority A: Cloudinary Unsigned Upload (if configured)
   if (ENV.cloudinaryCloud && ENV.cloudinaryPreset) {

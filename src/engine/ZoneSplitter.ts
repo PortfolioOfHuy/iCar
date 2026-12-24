@@ -147,6 +147,12 @@ const BLACK_EXT_SET = new Set([
   'skel_high_0_78',
 ]);
 
+export interface AssignedZoneMeshes {
+  hoodMeshes: THREE.Mesh[];
+  doorMeshes: THREE.Mesh[];
+  bodyMeshes: THREE.Mesh[];
+}
+
 /**
  * Tự động nhận diện và gán vật liệu 3 vùng sơn cho cả 3 cấu trúc GLB:
  * (A) Blender Pipeline v18/v19; (B) CAD gốc V27.glb; (C) CAD gốc V23.glb.
@@ -156,7 +162,7 @@ export function assignPaintZonesForGltfScene(
   modelCode: ModelId,
   paintZones: ZoneMaterialMap,
   shared: SharedCadMaterials
-): THREE.Mesh[] {
+): AssignedZoneMeshes {
   let hasPreSplitZones = false;
   let isRawV23Cad = false;
 
@@ -171,6 +177,8 @@ export function assignPaintZonesForGltfScene(
   });
 
   const hoodMeshes: THREE.Mesh[] = [];
+  const doorMeshes: THREE.Mesh[] = [];
+  const bodyMeshes: THREE.Mesh[] = [];
 
   if (hasPreSplitZones) {
     // TRƯỜNG HỢP A: File xuất từ Blender Pipeline (v18/v19) — iCAUR_V23_Ready_v17.glb / iCAUR_V27_Ready_v17.glb
@@ -196,9 +204,11 @@ export function assignPaintZonesForGltfScene(
       } else if (nm.includes('car_doors')) {
         ch.material = paintZones.doors;
         ch.userData.paintZone = 'doors';
+        doorMeshes.push(ch);
       } else if (nm.includes('car_body')) {
         ch.material = paintZones.body;
         ch.userData.paintZone = 'body';
+        bodyMeshes.push(ch);
       }
     });
   } else if (modelCode === 'V27' && !isRawV23Cad) {
@@ -222,9 +232,11 @@ export function assignPaintZonesForGltfScene(
         } else if (pathLow.includes('/doors/') || pathLow.includes('/trunkexterior/')) {
           ch.material = paintZones.doors;
           ch.userData.paintZone = 'doors';
+          doorMeshes.push(ch);
         } else {
           ch.material = paintZones.body;
           ch.userData.paintZone = 'body';
+          bodyMeshes.push(ch);
         }
       } else if (mName === 'glasslight') {
         ch.material = shared.automotiveGlass;
@@ -288,13 +300,16 @@ export function assignPaintZonesForGltfScene(
         splitParts.forEach((sp) => {
           parent.add(sp);
           if (sp.userData.paintZone === 'hood') hoodMeshes.push(sp);
+          else if (sp.userData.paintZone === 'doors') doorMeshes.push(sp);
+          else if (sp.userData.paintZone === 'body') bodyMeshes.push(sp);
         });
       } else {
         pm.material = paintZones.body;
         pm.userData.paintZone = 'body';
+        bodyMeshes.push(pm);
       }
     });
   }
 
-  return hoodMeshes;
+  return { hoodMeshes, doorMeshes, bodyMeshes };
 }

@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import type { ModelId } from '../domain/types';
+import type { ModelId, SignaturePlacement } from '../domain/types';
 import type { SharedCadMaterials, ZoneMaterialMap } from './PaintMaterialManager';
-import { buildAutoHoodDecalMesh } from './HoodSignatureDecal';
+import { buildAllSignatureDecalMeshes, type SignatureDecalMap } from './HoodSignatureDecal';
 
 /**
  * Mô hình SUV khối hộp dự phòng có đầy đủ 3 vùng sơn (Car_Hood, Car_Doors, Car_Body)
- * và Car_Hood_Decal_Auto, chỉ kích hoạt nếu chưa có file .glb trong public/models/.
+ * và 4 lưới decal chữ ký độc lập (Nắp Capo, Cửa Trái, Cửa Phải, Cốp Sau).
  */
 export function buildProceduralFallbackCar(
   modelCode: ModelId,
   paintZones: ZoneMaterialMap,
   shared: SharedCadMaterials,
-  sigDecalMaterial: THREE.Material
-): THREE.Group {
+  sigMaterialsByPlacement: Record<SignaturePlacement, THREE.Material>
+): { group: THREE.Group; decals: SignatureDecalMap } {
   const isV27 = modelCode === 'V27';
   const len = isV27 ? 4.85 : 4.22;
   const width = isV27 ? 1.94 : 1.88;
@@ -77,8 +77,14 @@ export function buildProceduralFallbackCar(
   bumperF.position.set(0, 0.42, len * 0.48);
   wrapper.add(bumperF);
 
-  const autoDecal = buildAutoHoodDecalMesh(wrapper, [hood], sigDecalMaterial);
-  if (autoDecal) wrapper.add(autoDecal);
+  const decals = buildAllSignatureDecalMeshes(
+    wrapper,
+    { hoodMeshes: [hood], doorMeshes: [doorL, doorR], bodyMeshes: [body, cabin] },
+    sigMaterialsByPlacement
+  );
+  Object.values(decals).forEach((d) => {
+    if (d) wrapper.add(d.mesh);
+  });
 
-  return wrapper;
+  return { group: wrapper, decals };
 }

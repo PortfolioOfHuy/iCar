@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { Studio3DEngine } from '../../engine/Studio3DEngine';
 import { PAINT_ZONE_LABELS } from '../../domain/paints';
-import type { CameraPresetId, PaintZone, SignatureState } from '../../domain/types';
+import { SIGNATURE_PLACEMENT_LABELS } from '../../domain/cameras';
+import type { CameraPresetId, PaintZone, SignaturePlacement, SignatureState } from '../../domain/types';
 import { Viewport3D } from './Viewport3D';
 import { ControlPanel } from './ControlPanel';
 import { ErrorBoundary } from '../common/ErrorBoundary';
@@ -15,8 +16,12 @@ interface StudioWorkspaceProps {
 
 export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: StudioWorkspaceProps) {
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
+  const [draggingSig, setDraggingSig] = useState(false);
+  const [draggingPlacement, setDraggingPlacement] = useState<SignaturePlacement | undefined>(undefined);
 
   const model = useStudioStore((s) => s.model);
+  const activeTab = useStudioStore((s) => s.activeTab);
+  const dragSignatureLock = useStudioStore((s) => s.dragSignatureLock);
   const finish = useStudioStore((s) => s.finish);
   const carPaint = useStudioStore((s) => s.cars[s.model]);
   const sig = useStudioStore((s) => s.sig);
@@ -25,6 +30,8 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
 
   const setActiveZone = useStudioStore((s) => s.setActiveZone);
   const setActiveTab = useStudioStore((s) => s.setActiveTab);
+  const setSigPlacement = useStudioStore((s) => s.setSigPlacement);
+  const setDragSignatureLock = useStudioStore((s) => s.setDragSignatureLock);
   const setLoadingState = useStudioStore((s) => s.setLoadingState);
   const setModelBadge = useStudioStore((s) => s.setModelBadge);
   const setWebglContextLost = useStudioStore((s) => s.setWebglContextLost);
@@ -53,11 +60,23 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
       onContextLostChange: (lost) => {
         setWebglContextLost(lost);
       },
+      onSignatureDrag: (placement, x, y) => {
+        const st = useStudioStore.getState();
+        if (st.sig.placement !== placement) {
+          st.setSigPlacement(placement);
+        }
+        st.setSigTransform({ x, y }, placement);
+      },
+      onSignatureDraggingChange: (dragging, placement) => {
+        setDraggingSig(dragging);
+        setDraggingPlacement(dragging ? placement : undefined);
+      },
     });
 
     engineRef.current = engine;
 
     const st = useStudioStore.getState();
+    engine.setInteractionMode(st.activeTab, st.dragSignatureLock);
     engine.loadModel(st.model, st.cars[st.model], st.finish, st.sig);
 
     return () => {
@@ -72,6 +91,10 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
     const st = useStudioStore.getState();
     engine.loadModel(model, st.cars[model], st.finish, st.sig);
   }, [model, engineRef]);
+
+  useEffect(() => {
+    engineRef.current?.setInteractionMode(activeTab, dragSignatureLock);
+  }, [activeTab, dragSignatureLock, engineRef]);
 
   useEffect(() => {
     engineRef.current?.updatePaint(model, carPaint, finish);
@@ -93,10 +116,11 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
   const handleSelectZone = useCallback(
     (zone: PaintZone, moveCamera: boolean) => {
       setActiveZone(zone, true);
+      setDragSignatureLock(false);
       if (moveCamera && (zone === 'hood' || zone === 'body')) requestCameraView('front34');
       if (moveCamera && zone === 'doors') requestCameraView('side');
     },
-    [setActiveZone, requestCameraView]
+    [setActiveZone, setDragSignatureLock, requestCameraView]
   );
 
   const handleCameraPreset = useCallback(
@@ -108,39 +132,58 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
 
   const handleFocusPaint = useCallback(() => {
     const st = useStudioStore.getState();
-    const shouldZoomOut = st.activeTab === 'sign' || st.activeCameraPreset === 'hood';
+    const closeupPresets: CameraPresetId[] = ['hood', 'doorLeft', 'doorRight', 'rear'];
+    const shouldZoomOut = st.activeTab === 'sign' || closeupPresets.includes(st.activeCameraPreset);
     setActiveTab('paint');
+    setDragSignatureLock(false);
     if (shouldZoomOut) {
       requestCameraView('front34');
     }
-  }, [setActiveTab, requestCameraView]);
+  }, [setActiveTab, setDragSignatureLock, requestCameraView]);
 
   const handleFocusSignature = useCallback(() => {
+    const st = useStudioStore.getState();
     setActiveTab('sign');
-    requestCameraView('hood');
+    requestCameraView(SIGNATURE_PLACEMENT_LABELS[st.sig.placement].cameraView);
   }, [setActiveTab, requestCameraView]);
+
+  const handleSelectSignaturePlacement = useCallback(
+    (placement: SignaturePlacement) => {
+      setSigPlacement(placement);
+      requestCameraView(SIGNATURE_PLACEMENT_LABELS[placement].cameraView);
+    },
+    [setSigPlacement, requestCameraView]
+  );
+
+  const handleFocusActivePlacementCamera = useCallback(() => {
+    const st = useStudioStore.getState();
+    requestCameraView(SIGNATURE_PLACEMENT_LABELS[st.sig.placement].cameraView);
+  }, [requestCameraView]);
 
   const handleLiveSignatureChange = useCallback(
     (draftSig: SignatureState) => {
-      engineRef.current?.updateSignature(draftSig);
+      engineRef.current?.updateLiveZoneSignature(draftSig.placement || 'hood', draftSig);
     },
     [engineRef]
   );
 
   return (
-    <section id="s-3d" className="w-full bg-[#0a0807] border-b border-[#e4d6cd]/15 scroll-mt-[56px]">
-      <div className="flex flex-col lg:flex-row w-full items-stretch">
+    <section id="s-3d" className="w-full bg-[#0a0807] border-b border-[#e4d6cd]/15 scroll-mt-[60px]">
+      <div className="flex flex-col lg:flex-row w-full items-stretch lg:items-start">
         <ErrorBoundary fallbackTitle="Sân khấu 3D cần khởi động lại">
           <Viewport3D
             stageContainerRef={stageContainerRef}
             onCameraPreset={handleCameraPreset}
+            draggingSig={draggingSig}
+            draggingPlacement={draggingPlacement}
           />
         </ErrorBoundary>
 
         <ControlPanel
           onSelectZone={handleSelectZone}
           onFocusPaint={handleFocusPaint}
-          onFocusHoodCamera={() => handleCameraPreset('hood')}
+          onFocusPlacementCamera={handleFocusActivePlacementCamera}
+          onSelectSignaturePlacement={handleSelectSignaturePlacement}
           onFocusSignature={handleFocusSignature}
           onLiveSignatureChange={handleLiveSignatureChange}
           onOpenExport={onOpenExport}

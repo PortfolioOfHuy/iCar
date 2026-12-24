@@ -240,13 +240,13 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
     >
       <div className="bg-[#120f0e] border border-[#e4d6cd]/20 rounded-t-2xl sm:rounded-xl max-w-4xl w-full overflow-hidden shadow-2xl max-h-[92dvh] flex flex-col">
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-[#231815]/80 border-b border-[#e4d6cd]/15 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-4 bg-[#231815]/85 border-b border-[#e4d6cd]/18 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <h3 id="shareModalTitle" className="text-[14.5px] sm:text-[15px] font-semibold text-white truncate">
+            <h3 id="shareModalTitle" className="text-[15.5px] sm:text-base font-semibold text-white truncate">
               {editingLead ? 'Điền thông tin để nhận ảnh & mã QR' : 'Ảnh bản thiết kế đã sẵn sàng'}
             </h3>
-            <p className="text-[11.5px] sm:text-[12px] text-[#e4d6cd]/70 truncate mt-0.5">
-              iCAUR {model} · Ảnh PNG nền trong suốt chụp lúc {snapshot.capturedAt}
+            <p className="text-[12.5px] sm:text-[13px] text-[#e4d6cd]/80 truncate mt-0.5">
+              iCAUR {model} · Ảnh PNG nền trong suốt Full HD (1920×1080) chụp lúc {snapshot.capturedAt}
             </p>
           </div>
 
@@ -272,18 +272,18 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
               />
             </div>
 
-            <div className="p-3 sm:p-4 rounded-xl bg-[#1a1411] border border-[#e4d6cd]/15 space-y-2 text-[12px]">
+            <div className="p-3.5 sm:p-4 rounded-xl bg-[#1a1411] border border-[#e4d6cd]/18 space-y-2 text-[13px]">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-white">iCAUR {model}</span>
-                <span className="text-[11px] uppercase tracking-wider text-[#c49f70] font-semibold">{finish}</span>
+                <span className="text-[12px] uppercase tracking-wider text-[#c49f70] font-semibold">{finish}</span>
               </div>
-              <p className="text-[#e4d6cd]/75">
+              <p className="text-[#e4d6cd]/85">
                 Capo: {paint.hood.name} · Cửa: {paint.doors.name} · Thân: {paint.body.name}
               </p>
 
               {hasCompletedFlow && customerProfile && (
-                <div className="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
-                  <span className="text-[#e4d6cd]/75 truncate">
+                <div className="pt-2.5 border-t border-white/12 flex items-center justify-between gap-2">
+                  <span className="text-[#e4d6cd]/85 truncate">
                     Khách: <strong className="text-white">{customerProfile.fullName}</strong> ·{' '}
                     <span className="tabular-nums text-[#c49f70]">{customerProfile.phone}</span>
                   </span>
@@ -301,24 +301,24 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
           </div>
 
           {/* RIGHT: Lead Form OR Hosted QR */}
-          <div className="lg:col-span-6 flex flex-col justify-between bg-[#1a1411] border border-[#e4d6cd]/15 rounded-xl p-5 space-y-4">
+          <div className="lg:col-span-6 flex flex-col justify-between bg-[#1a1411] border border-[#e4d6cd]/18 rounded-xl p-5 space-y-4">
             {editingLead ? (
               <form onSubmit={handleSubmitLead} noValidate className="flex flex-col justify-between h-full space-y-4">
                 <div className="space-y-1">
-                  <h4 className="text-[15px] font-semibold text-white">Thông tin nhận ảnh bản thiết kế</h4>
-                  <p className="text-[12px] text-[#e4d6cd]/70 leading-relaxed">
+                  <h4 className="text-base font-semibold text-white">Thông tin nhận ảnh bản thiết kế</h4>
+                  <p className="text-[13px] text-[#e4d6cd]/80 leading-relaxed">
                     Hoàn tất 3 thông tin bên dưới để tải ảnh PNG lên Host và mở mã QR lưu ảnh về điện thoại.
                   </p>
                 </div>
 
                 <div className="space-y-3.5">
                   <div>
-                    <label htmlFor="leadFullName" className="block text-[12px] font-medium text-[#e4d6cd] mb-1.5">
+                    <label htmlFor="leadFullName" className="block text-[13px] font-medium text-[#e4d6cd] mb-1.5">
                       Họ và tên <span className="text-[#f37021]">*</span>
                     </label>
                     <div className="relative">
                       <User
-                        className="w-4 h-4 text-[#c49f70]/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        className="w-4 h-4 text-[#c49f70]/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                         strokeWidth={1.8}
                       />
                       <input
@@ -332,21 +332,21 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                           if (errors.fullName) setErrors((prev) => ({ ...prev, fullName: undefined }));
                         }}
                         placeholder="Nguyễn Minh Hoàng"
-                        className={`w-full h-[44px] pl-9 pr-3 rounded-lg bg-[#120f0e] border text-[16px] sm:text-[13px] text-white placeholder:text-[#e4d6cd]/40 focus:outline-none ${
-                          errors.fullName ? 'border-[#f87171]' : 'border-[#e4d6cd]/20 focus:border-[#c49f70]'
+                        className={`w-full h-[46px] pl-9 pr-3 rounded-lg bg-[#120f0e] border text-[16px] sm:text-[14px] text-white placeholder:text-[#e4d6cd]/50 focus:outline-none ${
+                          errors.fullName ? 'border-[#f87171]' : 'border-[#e4d6cd]/25 focus:border-[#c49f70]'
                         }`}
                       />
                     </div>
-                    {errors.fullName && <p className="text-[11px] text-[#f87171] mt-1">{errors.fullName}</p>}
+                    {errors.fullName && <p className="text-[12px] text-[#f87171] mt-1">{errors.fullName}</p>}
                   </div>
 
                   <div>
-                    <label htmlFor="leadPhone" className="block text-[12px] font-medium text-[#e4d6cd] mb-1.5">
+                    <label htmlFor="leadPhone" className="block text-[13px] font-medium text-[#e4d6cd] mb-1.5">
                       Số điện thoại <span className="text-[#f37021]">*</span>
                     </label>
                     <div className="relative">
                       <Phone
-                        className="w-4 h-4 text-[#c49f70]/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        className="w-4 h-4 text-[#c49f70]/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                         strokeWidth={1.8}
                       />
                       <input
@@ -361,21 +361,21 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                           if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
                         }}
                         placeholder="0912 345 678"
-                        className={`w-full h-[44px] pl-9 pr-3 rounded-lg bg-[#120f0e] border text-[16px] sm:text-[13px] text-white placeholder:text-[#e4d6cd]/40 focus:outline-none tabular-nums ${
-                          errors.phone ? 'border-[#f87171]' : 'border-[#e4d6cd]/20 focus:border-[#c49f70]'
+                        className={`w-full h-[46px] pl-9 pr-3 rounded-lg bg-[#120f0e] border text-[16px] sm:text-[14px] text-white placeholder:text-[#e4d6cd]/50 focus:outline-none tabular-nums ${
+                          errors.phone ? 'border-[#f87171]' : 'border-[#e4d6cd]/25 focus:border-[#c49f70]'
                         }`}
                       />
                     </div>
-                    {errors.phone && <p className="text-[11px] text-[#f87171] mt-1">{errors.phone}</p>}
+                    {errors.phone && <p className="text-[12px] text-[#f87171] mt-1">{errors.phone}</p>}
                   </div>
 
                   <div>
-                    <label htmlFor="leadEmail" className="block text-[12px] font-medium text-[#e4d6cd] mb-1.5">
+                    <label htmlFor="leadEmail" className="block text-[13px] font-medium text-[#e4d6cd] mb-1.5">
                       Email <span className="text-[#f37021]">*</span>
                     </label>
                     <div className="relative">
                       <Mail
-                        className="w-4 h-4 text-[#c49f70]/80 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        className="w-4 h-4 text-[#c49f70]/85 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                         strokeWidth={1.8}
                       />
                       <input
@@ -390,19 +390,19 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                           if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
                         }}
                         placeholder="minhhoang@gmail.com"
-                        className={`w-full h-[44px] pl-9 pr-3 rounded-lg bg-[#120f0e] border text-[16px] sm:text-[13px] text-white placeholder:text-[#e4d6cd]/40 focus:outline-none ${
-                          errors.email ? 'border-[#f87171]' : 'border-[#e4d6cd]/20 focus:border-[#c49f70]'
+                        className={`w-full h-[46px] pl-9 pr-3 rounded-lg bg-[#120f0e] border text-[16px] sm:text-[14px] text-white placeholder:text-[#e4d6cd]/50 focus:outline-none ${
+                          errors.email ? 'border-[#f87171]' : 'border-[#e4d6cd]/25 focus:border-[#c49f70]'
                         }`}
                       />
                     </div>
-                    {errors.email && <p className="text-[11px] text-[#f87171] mt-1">{errors.email}</p>}
+                    {errors.email && <p className="text-[12px] text-[#f87171] mt-1">{errors.email}</p>}
                   </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={uploading}
-                  className="w-full cta-primary h-[46px] px-5 rounded-lg text-[13px] inline-flex items-center justify-center gap-2"
+                  className="w-full cta-primary h-[50px] px-5 rounded-xl text-[13px] inline-flex items-center justify-center gap-2"
                 >
                   {uploading ? (
                     <>
@@ -506,7 +506,7 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                     <button
                       type="button"
                       onClick={handleDownloadDirect}
-                      className="cta-primary h-[42px] px-2 rounded-lg text-[12px] inline-flex items-center justify-center gap-1.5"
+                      className="cta-primary h-[44px] px-2 rounded-xl text-[12px] inline-flex items-center justify-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" strokeWidth={2} />
                       <span>Tải Ảnh</span>

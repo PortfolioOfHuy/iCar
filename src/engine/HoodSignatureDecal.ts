@@ -1,21 +1,129 @@
 import * as THREE from 'three';
-import type { SignatureState } from '../domain/types';
+import type { PaintZone, SignaturePlacement, SignatureState, SignatureZoneLayer } from '../domain/types';
 
-/**
- * Tạo lưới decal Car_Hood_Decal_Auto ôm sát mặt cong Nắp Capo
- * (trích tam giác faceN.y >= 0.45, đẩy nổi +1.5mm theo pháp tuyến).
- */
-export function buildAutoHoodDecalMesh(
+export const ALL_SIGNATURE_PLACEMENTS: SignaturePlacement[] = ['hood', 'doorLeft', 'doorRight', 'rear'];
+
+export interface SignatureDecalSurface {
+  mesh: THREE.Mesh;
+  placement: SignaturePlacement;
+  aspect: number; // physical width / physical height in meters
+}
+
+export type SignatureDecalMap = Partial<Record<SignaturePlacement, SignatureDecalSurface>>;
+
+export interface SurfaceFrameSpec {
+  texW: number;
+  texH: number;
+  liveW: number;
+  liveH: number;
+  frameX: number;
+  frameY: number;
+  frameW: number;
+  frameH: number;
+  radius: number;
+  offsetScaleX: number;
+  offsetScaleY: number;
+  xStretchComp: number;
+  baseFontSize: number;
+  drawPadScale: number;
+}
+
+export function getPlacementFrameSpec(placement: SignaturePlacement, aspect = 1): SurfaceFrameSpec {
+  if (placement === 'hood') {
+    return {
+      texW: 2048,
+      texH: 2048,
+      liveW: 1024,
+      liveH: 1024,
+      frameX: 468,
+      frameY: 380,
+      frameW: 1112,
+      frameH: 1320,
+      radius: 92,
+      offsetScaleX: 2.2,
+      offsetScaleY: 2.6,
+      xStretchComp: 1.0,
+      baseFontSize: 240,
+      drawPadScale: 2.05,
+    };
+  }
+  if (placement === 'doorLeft' || placement === 'doorRight') {
+    const texW = 3072;
+    const texH = 1024;
+    const texAspect = texW / texH; // 3.0
+    const comp = Math.max(0.75, Math.min((aspect || 2.9) / texAspect, 1.5));
+    return {
+      texW,
+      texH,
+      liveW: 1536,
+      liveH: 512,
+      // Nằm gọn trên phần thân cửa phẳng bên dưới tay nắm cửa, tràn rộng đều cả cửa trước & cửa sau
+      frameX: 150,
+      frameY: 240,
+      frameW: 2772,
+      frameH: 700,
+      radius: 48,
+      offsetScaleX: 7.4,
+      offsetScaleY: 2.1,
+      xStretchComp: comp,
+      baseFontSize: 270,
+      drawPadScale: 2.6,
+    };
+  }
+  // rear (Cốp Sau)
+  const texW = 2048;
+  const texH = 1024;
+  const texAspect = texW / texH; // 2.0
+  const comp = Math.max(0.75, Math.min((aspect || 1.9) / texAspect, 1.5));
+  return {
+    texW,
+    texH,
+    liveW: 1024,
+    liveH: 512,
+    frameX: 140,
+    frameY: 110,
+    frameW: 1768,
+    frameH: 804,
+    radius: 48,
+    offsetScaleX: 4.8,
+    offsetScaleY: 2.2,
+    xStretchComp: comp,
+    baseFontSize: 235,
+    drawPadScale: 2.25,
+  };
+}
+
+interface BuildSurfaceOpts {
+  name: string;
+  placement: SignaturePlacement;
+  paintZone: PaintZone;
+  sourceMeshes: THREE.Mesh[];
+  decalMaterial: THREE.Material;
+  normalOffset: number;
+  acceptTri: (
+    faceN: THREE.Vector3,
+    nA: THREE.Vector3,
+    nB: THREE.Vector3,
+    nC: THREE.Vector3,
+    cx: number,
+    cy: number,
+    cz: number
+  ) => boolean;
+  projectAxes: (x: number, y: number, z: number) => [number, number];
+  flipU?: boolean;
+  flipV?: boolean;
+}
+
+function buildProjectedSurfaceDecal(
   carWrapper: THREE.Group,
-  hoodMeshes: THREE.Mesh[],
-  decalMaterial: THREE.Material
-): THREE.Mesh | null {
-  if (!hoodMeshes || hoodMeshes.length === 0) return null;
+  opts: BuildSurfaceOpts
+): SignatureDecalSurface | null {
+  if (!opts.sourceMeshes || opts.sourceMeshes.length === 0) return null;
   carWrapper.updateMatrixWorld(true);
   const invRoot = new THREE.Matrix4().copy(carWrapper.matrixWorld).invert();
 
-  const topPositions: number[] = [];
-  const topNormals: number[] = [];
+  const outPositions: number[] = [];
+  const outNormals: number[] = [];
   const vA = new THREE.Vector3();
   const vB = new THREE.Vector3();
   const vC = new THREE.Vector3();
@@ -26,13 +134,13 @@ export function buildAutoHoodDecalMesh(
   const e1 = new THREE.Vector3();
   const e2 = new THREE.Vector3();
 
-  hoodMeshes.forEach((hm) => {
-    const geo = hm.geometry;
+  opts.sourceMeshes.forEach((srcMesh) => {
+    const geo = srcMesh.geometry;
     if (!geo || !geo.attributes.position) return;
     const pos = geo.attributes.position;
     const nrm = geo.attributes.normal;
     const idx = geo.index;
-    const matToWrapper = new THREE.Matrix4().multiplyMatrices(invRoot, hm.matrixWorld);
+    const matToWrapper = new THREE.Matrix4().multiplyMatrices(invRoot, srcMesh.matrixWorld);
     const normalMat = new THREE.Matrix3().getNormalMatrix(matToWrapper);
 
     const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
@@ -48,18 +156,22 @@ export function buildAutoHoodDecalMesh(
       e1.subVectors(vB, vA);
       e2.subVectors(vC, vA);
       faceN.crossVectors(e1, e2).normalize();
-      if (faceN.y < 0.45) continue;
 
       if (nrm) {
         nA.fromBufferAttribute(nrm, i0).applyMatrix3(normalMat).normalize();
         nB.fromBufferAttribute(nrm, i1).applyMatrix3(normalMat).normalize();
         nC.fromBufferAttribute(nrm, i2).applyMatrix3(normalMat).normalize();
-        if (nA.y < 0.25 && nB.y < 0.25 && nC.y < 0.25) continue;
       } else {
         nA.copy(faceN);
         nB.copy(faceN);
         nC.copy(faceN);
       }
+
+      const cx = (vA.x + vB.x + vC.x) / 3;
+      const cy = (vA.y + vB.y + vC.y) / 3;
+      const cz = (vA.z + vB.z + vC.z) / 3;
+
+      if (!opts.acceptTri(faceN, nA, nB, nC, cx, cy, cz)) continue;
 
       const verts: Array<[THREE.Vector3, THREE.Vector3]> = [
         [vA, nA],
@@ -67,159 +179,438 @@ export function buildAutoHoodDecalMesh(
         [vC, nC],
       ];
       for (const [v, n] of verts) {
-        topPositions.push(v.x + n.x * 0.0015, v.y + n.y * 0.0015, v.z + n.z * 0.0015);
-        topNormals.push(n.x, n.y, n.z);
+        outPositions.push(
+          v.x + n.x * opts.normalOffset,
+          v.y + n.y * opts.normalOffset,
+          v.z + n.z * opts.normalOffset
+        );
+        outNormals.push(n.x, n.y, n.z);
       }
     }
   });
 
-  if (topPositions.length === 0) return null;
+  if (outPositions.length === 0) return null;
 
-  let minX = 1e9;
-  let maxX = -1e9;
-  let minZ = 1e9;
-  let maxZ = -1e9;
-  for (let i = 0; i < topPositions.length; i += 3) {
-    const x = topPositions[i];
-    const z = topPositions[i + 2];
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (z < minZ) minZ = z;
-    if (z > maxZ) maxZ = z;
+  let minH = 1e9;
+  let maxH = -1e9;
+  let minV = 1e9;
+  let maxV = -1e9;
+
+  for (let i = 0; i < outPositions.length; i += 3) {
+    const [h, v] = opts.projectAxes(outPositions[i], outPositions[i + 1], outPositions[i + 2]);
+    if (h < minH) minH = h;
+    if (h > maxH) maxH = h;
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
   }
 
-  const spanX = Math.max(maxX - minX, 0.01);
-  const spanZ = Math.max(maxZ - minZ, 0.01);
-  const uvs = new Float32Array((topPositions.length / 3) * 2);
+  const spanH = Math.max(maxH - minH, 0.01);
+  const spanV = Math.max(maxV - minV, 0.01);
+  const uvs = new Float32Array((outPositions.length / 3) * 2);
 
-  for (let i = 0, u = 0; i < topPositions.length; i += 3, u += 2) {
-    // Nhìn từ trước đầu xe (+Z nhìn về -Z): bên Trái màn hình là -X (minX -> u=0), bên Phải là +X (maxX -> u=1)
-    uvs[u] = (topPositions[i] - minX) / spanX;
-    uvs[u + 1] = (topPositions[i + 2] - minZ) / spanZ;
+  for (let i = 0, u = 0; i < outPositions.length; i += 3, u += 2) {
+    const [h, v] = opts.projectAxes(outPositions[i], outPositions[i + 1], outPositions[i + 2]);
+    uvs[u] = opts.flipU ? (maxH - h) / spanH : (h - minH) / spanH;
+    uvs[u + 1] = opts.flipV ? (maxV - v) / spanV : (v - minV) / spanV;
   }
 
   const decalGeo = new THREE.BufferGeometry();
-  decalGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(topPositions), 3));
-  decalGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(topNormals), 3));
+  decalGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(outPositions), 3));
+  decalGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(outNormals), 3));
   decalGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 
-  const decalMesh = new THREE.Mesh(decalGeo, decalMaterial);
-  decalMesh.name = 'Car_Hood_Decal_Auto';
-  decalMesh.renderOrder = 3;
-  decalMesh.userData.paintZone = 'hood';
-  return decalMesh;
+  const aspect = spanH / spanV;
+  const decalMesh = new THREE.Mesh(decalGeo, opts.decalMaterial);
+  decalMesh.name = opts.name;
+  decalMesh.renderOrder = 4;
+  decalMesh.visible = false;
+  decalMesh.userData.paintZone = opts.paintZone;
+  decalMesh.userData.signaturePlacement = opts.placement;
+  decalMesh.userData.surfaceAspect = aspect;
+
+  return { mesh: decalMesh, placement: opts.placement, aspect };
+}
+
+function computeMeshesWrapperBox(carWrapper: THREE.Group, meshes: THREE.Mesh[]): THREE.Box3 {
+  carWrapper.updateMatrixWorld(true);
+  const invRoot = new THREE.Matrix4().copy(carWrapper.matrixWorld).invert();
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+
+  for (const m of meshes) {
+    const pos = m.geometry?.attributes?.position;
+    if (!pos) continue;
+    const matToWrapper = new THREE.Matrix4().multiplyMatrices(invRoot, m.matrixWorld);
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    if (m.geometry.boundingBox) {
+      const bb = m.geometry.boundingBox;
+      const xs = [bb.min.x, bb.max.x];
+      const ys = [bb.min.y, bb.max.y];
+      const zs = [bb.min.z, bb.max.z];
+      for (const x of xs) {
+        for (const y of ys) {
+          for (const z of zs) {
+            v.set(x, y, z).applyMatrix4(matToWrapper);
+            box.expandByPoint(v);
+          }
+        }
+      }
+    }
+  }
+  return box;
 }
 
 /**
- * Dual-Resolution Adaptive Signature Texture Controller:
- * - Khi đang vẽ tay hoặc kéo thanh trượt liên tục: render trên 1024x1024 (nhanh gấp 4 lần -> 60 FPS không khựng!).
- * - Sau khi dừng thao tác 180ms hoặc lúc chụp PNG xuất ảnh: tự nâng lên sắc nét 2048x2048.
+ * Tự động tạo đầy đủ 4 lưới decal độc lập ôm sát bề mặt 3D của xe:
+ * - hood (Nắp Capo)
+ * - doorLeft (Cửa Trái · bên lái +X)
+ * - doorRight (Cửa Phải · bên phụ -X)
+ * - rear (Cốp Sau · đuôi xe -Z)
+ */
+export function buildAllSignatureDecalMeshes(
+  carWrapper: THREE.Group,
+  zones: { hoodMeshes: THREE.Mesh[]; doorMeshes: THREE.Mesh[]; bodyMeshes: THREE.Mesh[] },
+  materialsByPlacement: Record<SignaturePlacement, THREE.Material>
+): SignatureDecalMap {
+  const decals: SignatureDecalMap = {};
+  const allPaintMeshes = [...zones.hoodMeshes, ...zones.doorMeshes, ...zones.bodyMeshes];
+  const carBox = computeMeshesWrapperBox(carWrapper, allPaintMeshes);
+  const carMinY = Number.isFinite(carBox.min.y) ? carBox.min.y : 0;
+  const carMaxY = Number.isFinite(carBox.max.y) ? carBox.max.y : 1.75;
+  const carH = Math.max(carMaxY - carMinY, 1.0);
+
+  if (zones.hoodMeshes.length > 0) {
+    const hoodDecal = buildProjectedSurfaceDecal(carWrapper, {
+      name: 'Car_Hood_Decal_Auto',
+      placement: 'hood',
+      paintZone: 'hood',
+      sourceMeshes: zones.hoodMeshes,
+      decalMaterial: materialsByPlacement.hood,
+      normalOffset: 0.0018,
+      acceptTri: (faceN, nA, nB, nC) =>
+        faceN.y >= 0.45 && !(nA.y < 0.25 && nB.y < 0.25 && nC.y < 0.25),
+      projectAxes: (x, _y, z) => [x, z],
+      flipU: false,
+      flipV: false,
+    });
+    if (hoodDecal) decals.hood = hoodDecal;
+  }
+
+  const doorSources = zones.doorMeshes.length > 0 ? zones.doorMeshes : zones.bodyMeshes;
+  if (doorSources.length > 0) {
+    const doorBox = computeMeshesWrapperBox(carWrapper, doorSources);
+    const doorMinY = carMinY + carH * 0.14;
+    const doorMaxY = carMinY + carH * 0.62;
+
+    const leftDecal = buildProjectedSurfaceDecal(carWrapper, {
+      name: 'Car_DoorLeft_Decal_Auto',
+      placement: 'doorLeft',
+      paintZone: 'doors',
+      sourceMeshes: doorSources,
+      decalMaterial: materialsByPlacement.doorLeft,
+      normalOffset: 0.0022,
+      acceptTri: (faceN, _nA, _nB, _nC, cx, cy) =>
+        faceN.x >= 0.62 && cx >= doorBox.max.x - 0.18 && cy >= doorMinY && cy <= doorMaxY,
+      projectAxes: (_x, y, z) => [z, y],
+      flipU: true,
+      flipV: true,
+    });
+    if (leftDecal) decals.doorLeft = leftDecal;
+
+    const rightDecal = buildProjectedSurfaceDecal(carWrapper, {
+      name: 'Car_DoorRight_Decal_Auto',
+      placement: 'doorRight',
+      paintZone: 'doors',
+      sourceMeshes: doorSources,
+      decalMaterial: materialsByPlacement.doorRight,
+      normalOffset: 0.0022,
+      acceptTri: (faceN, _nA, _nB, _nC, cx, cy) =>
+        faceN.x <= -0.62 && cx <= doorBox.min.x + 0.18 && cy >= doorMinY && cy <= doorMaxY,
+      projectAxes: (_x, y, z) => [z, y],
+      flipU: false,
+      flipV: true,
+    });
+    if (rightDecal) decals.doorRight = rightDecal;
+  }
+
+  const rearSources = [...zones.doorMeshes, ...zones.bodyMeshes];
+  if (rearSources.length > 0) {
+    const rearBox = computeMeshesWrapperBox(carWrapper, rearSources);
+    const rearMinY = carMinY + carH * 0.2;
+    const rearMaxY = carMinY + carH * 0.72;
+
+    const rearDecal = buildProjectedSurfaceDecal(carWrapper, {
+      name: 'Car_Rear_Decal_Auto',
+      placement: 'rear',
+      paintZone: 'body',
+      sourceMeshes: rearSources,
+      decalMaterial: materialsByPlacement.rear,
+      normalOffset: 0.0025,
+      acceptTri: (faceN, _nA, _nB, _nC, _cx, cy, cz) =>
+        faceN.z <= -0.62 && cz <= rearBox.min.z + 0.36 && cy >= rearMinY && cy <= rearMaxY,
+      projectAxes: (x, y) => [x, y],
+      flipU: true,
+      flipV: true,
+    });
+    if (rearDecal) decals.rear = rearDecal;
+  }
+
+  return decals;
+}
+
+export interface CanvasBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+interface ZoneTextureSlot {
+  material: THREE.MeshPhysicalMaterial;
+  liveCanvas: HTMLCanvasElement | null;
+  liveCtx: CanvasRenderingContext2D | null;
+  liveTexture: THREE.CanvasTexture | null;
+  hiResCanvas: HTMLCanvasElement | null;
+  hiResCtx: CanvasRenderingContext2D | null;
+  hiResTexture: THREE.CanvasTexture | null;
+  aspect: number;
+  lastBounds: CanvasBounds | null;
+  lastLayerRef: SignatureZoneLayer | null;
+  pendingRaf: number | null;
+  hiResTimer: number | null;
+  latestLayer: SignatureZoneLayer | null;
+}
+
+function layerHasContent(layer: SignatureZoneLayer | null | undefined): boolean {
+  if (!layer) return false;
+  return (
+    (layer.mode === 'type' && layer.text.trim().length > 0) ||
+    (layer.mode === 'draw' && layer.strokes.length > 0)
+  );
+}
+
+/**
+ * Multi-Zone Razor-Sharp Signature Texture Controller:
+ * - Quản lý đồng thời 4 vùng độc lập (Nắp Capo, Cửa Trái, Cửa Phải, Cốp Sau) với cấp phát texture lười (Lazy VRAM).
+ * - Độ phân giải gốc theo tỉ lệ bề mặt (2048×2048 Capo, 3072×1024 Cửa, 2048×1024 Cốp) + lọc Anisotropy tối đa (16x)
+ *   + bỏ bóng nhòe & thêm tự sáng viền mực (emissiveMap) giúp chữ trắng/vàng/cam/đen sắc nét như tem in thật.
  */
 export class HoodSignatureTextureController {
-  private liveCanvas: HTMLCanvasElement;
-  private liveCtx: CanvasRenderingContext2D | null;
-  private liveTexture: THREE.CanvasTexture;
+  private maxAniso: number;
+  private slots: Record<SignaturePlacement, ZoneTextureSlot>;
+  readonly materials: Record<SignaturePlacement, THREE.MeshPhysicalMaterial>;
 
-  private hiResCanvas: HTMLCanvasElement;
-  private hiResCtx: CanvasRenderingContext2D | null;
-  private hiResTexture: THREE.CanvasTexture;
+  constructor(maxAnisotropy = 8) {
+    this.maxAniso = Math.max(1, maxAnisotropy);
 
-  readonly material: THREE.MeshPhysicalMaterial;
+    const makeSlot = (placement: SignaturePlacement): ZoneTextureSlot => ({
+      material: new THREE.MeshPhysicalMaterial({
+        name: `Mat_Signature_${placement}`,
+        color: 0xffffff,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.24,
+        transparent: true,
+        alphaTest: 0.025,
+        opacity: 1.0,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        roughness: 0.2,
+        metalness: 0.0,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.14,
+        envMapIntensity: 0.42,
+        side: THREE.DoubleSide,
+      }),
+      liveCanvas: null,
+      liveCtx: null,
+      liveTexture: null,
+      hiResCanvas: null,
+      hiResCtx: null,
+      hiResTexture: null,
+      aspect: placement === 'hood' ? 1.0 : placement === 'rear' ? 1.9 : 2.9,
+      lastBounds: null,
+      lastLayerRef: null,
+      pendingRaf: null,
+      hiResTimer: null,
+      latestLayer: null,
+    });
 
-  private pendingRaf: number | null = null;
-  private hiResTimer: number | null = null;
-  private latestSig: SignatureState | null = null;
+    this.slots = {
+      hood: makeSlot('hood'),
+      doorLeft: makeSlot('doorLeft'),
+      doorRight: makeSlot('doorRight'),
+      rear: makeSlot('rear'),
+    };
 
-  constructor() {
-    this.liveCanvas = document.createElement('canvas');
-    this.liveCanvas.width = 1024;
-    this.liveCanvas.height = 1024;
-    this.liveCtx = this.liveCanvas.getContext('2d');
-    this.liveTexture = new THREE.CanvasTexture(this.liveCanvas);
-    this.liveTexture.flipY = false;
-    this.liveTexture.colorSpace = THREE.SRGBColorSpace;
-    this.liveTexture.generateMipmaps = false;
-    this.liveTexture.minFilter = THREE.LinearFilter;
+    this.materials = {
+      hood: this.slots.hood.material,
+      doorLeft: this.slots.doorLeft.material,
+      doorRight: this.slots.doorRight.material,
+      rear: this.slots.rear.material,
+    };
+  }
 
-    this.hiResCanvas = document.createElement('canvas');
-    this.hiResCanvas.width = 2048;
-    this.hiResCanvas.height = 2048;
-    this.hiResCtx = this.hiResCanvas.getContext('2d');
-    this.hiResTexture = new THREE.CanvasTexture(this.hiResCanvas);
-    this.hiResTexture.flipY = false;
-    this.hiResTexture.colorSpace = THREE.SRGBColorSpace;
-
-    this.material = new THREE.MeshPhysicalMaterial({
-      name: 'Mat_Signature_Decal',
-      color: 0xffffff,
-      map: this.hiResTexture,
-      transparent: true,
-      opacity: 1.0,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      roughness: 0.22,
-      metalness: 0.06,
-      clearcoat: 0.65,
-      envMapIntensity: 0.52,
-      side: THREE.DoubleSide,
+  setSurfaceAspects(decals: SignatureDecalMap): void {
+    ALL_SIGNATURE_PLACEMENTS.forEach((p) => {
+      const d = decals[p];
+      if (d && Number.isFinite(d.aspect) && d.aspect > 0.2) {
+        this.slots[p].aspect = d.aspect;
+      }
     });
   }
 
-  private drawToCanvas(ctx: CanvasRenderingContext2D, size: number, s: SignatureState): void {
-    const scaleFactor = size / 2048;
-    ctx.clearRect(0, 0, size, size);
+  getActiveFrameSpec(placement: SignaturePlacement): SurfaceFrameSpec {
+    return getPlacementFrameSpec(placement, this.slots[placement].aspect);
+  }
 
-    const hasDrawn = s.mode === 'draw' && s.strokes.length > 0;
-    const hasTyped = s.mode === 'type' && s.text.trim().length > 0;
-    if (!hasDrawn && !hasTyped) return;
+  isUvNearSignature(placement: SignaturePlacement, u: number, v: number, padRatio = 0.08): boolean {
+    const slot = this.slots[placement];
+    if (!slot.lastBounds) return false;
+    const spec = getPlacementFrameSpec(placement, slot.aspect);
+    const px = u * spec.texW;
+    const py = v * spec.texH;
+    const padX = spec.texW * padRatio;
+    const padY = spec.texH * padRatio;
+    return (
+      px >= slot.lastBounds.minX - padX &&
+      px <= slot.lastBounds.maxX + padX &&
+      py >= slot.lastBounds.minY - padY &&
+      py <= slot.lastBounds.maxY + padY
+    );
+  }
 
-    // Khung phẳng trung tâm Nắp Capo (nằm gọn giữa 2 đường gân nổi trái/phải & mép trên/dưới trên canvas 2048x2048)
-    const FRAME_X = 468;
-    const FRAME_Y = 380;
-    const FRAME_W = 1112;
-    const FRAME_H = 1320;
-    const SAFE_TEXT_MAX_W = 1000;
+  private ensureSlotCanvases(placement: SignaturePlacement, isHiRes: boolean): {
+    ctx: CanvasRenderingContext2D | null;
+    tex: THREE.CanvasTexture;
+    w: number;
+    h: number;
+  } {
+    const slot = this.slots[placement];
+    const spec = getPlacementFrameSpec(placement, slot.aspect);
+
+    if (isHiRes) {
+      if (!slot.hiResCanvas || !slot.hiResTexture) {
+        const c = document.createElement('canvas');
+        c.width = spec.texW;
+        c.height = spec.texH;
+        const tex = new THREE.CanvasTexture(c);
+        tex.flipY = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.maxAniso;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        slot.hiResCanvas = c;
+        slot.hiResCtx = c.getContext('2d');
+        slot.hiResTexture = tex;
+      }
+      return { ctx: slot.hiResCtx, tex: slot.hiResTexture, w: spec.texW, h: spec.texH };
+    }
+
+    if (!slot.liveCanvas || !slot.liveTexture) {
+      const c = document.createElement('canvas');
+      c.width = spec.liveW;
+      c.height = spec.liveH;
+      const tex = new THREE.CanvasTexture(c);
+      tex.flipY = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.maxAniso;
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      slot.liveCanvas = c;
+      slot.liveCtx = c.getContext('2d');
+      slot.liveTexture = tex;
+    }
+    return { ctx: slot.liveCtx, tex: slot.liveTexture, w: spec.liveW, h: spec.liveH };
+  }
+
+  private bindTextureToSlot(slot: ZoneTextureSlot, tex: THREE.CanvasTexture): void {
+    if (slot.material.map !== tex || slot.material.emissiveMap !== tex) {
+      slot.material.map = tex;
+      slot.material.emissiveMap = tex;
+      slot.material.needsUpdate = true;
+    }
+  }
+
+  private drawLayerToCanvas(
+    placement: SignaturePlacement,
+    ctx: CanvasRenderingContext2D,
+    canvasW: number,
+    canvasH: number,
+    layer: SignatureZoneLayer
+  ): void {
+    const slot = this.slots[placement];
+    const spec = getPlacementFrameSpec(placement, slot.aspect);
+    const scaleX = canvasW / spec.texW;
+    const scaleY = canvasH / spec.texH;
+
+    ctx.clearRect(0, 0, canvasW, canvasH);
+
+    const hasDrawn = layer.mode === 'draw' && layer.strokes.length > 0;
+    const hasTyped = layer.mode === 'type' && layer.text.trim().length > 0;
+    if (!hasDrawn && !hasTyped) {
+      slot.lastBounds = null;
+      return;
+    }
+
+    const safeCanvasW = spec.frameW - 110;
+    const safeCanvasH = spec.frameH - 110;
+    const safeTextUncompressedW = safeCanvasW * spec.xStretchComp;
 
     ctx.save();
-    ctx.scale(scaleFactor, scaleFactor);
+    ctx.scale(scaleX, scaleY);
 
-    // Clip mềm theo đúng dáng khung bo góc giữa Nắp Capo để chữ/nét vẽ không bao giờ tràn ra gân nổi hay ra ngoài xe
+    // Clip gọn trong khung phẳng của vùng đang chọn
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(FRAME_X, FRAME_Y, FRAME_W, FRAME_H, 92);
+      ctx.roundRect(spec.frameX, spec.frameY, spec.frameW, spec.frameH, spec.radius);
     } else {
-      ctx.rect(FRAME_X, FRAME_Y, FRAME_W, FRAME_H);
+      ctx.rect(spec.frameX, spec.frameY, spec.frameW, spec.frameH);
     }
     ctx.clip();
 
-    const frameCenterX = FRAME_X + FRAME_W / 2;
-    const frameCenterY = FRAME_Y + FRAME_H / 2;
-    const cx = frameCenterX + s.x * 2.2;
-    const cy = frameCenterY - s.y * 2.6;
+    const frameCenterX = spec.frameX + spec.frameW / 2;
+    const frameCenterY = spec.frameY + spec.frameH / 2;
+    const cx = frameCenterX + layer.x * spec.offsetScaleX;
+    const cy = frameCenterY - layer.y * spec.offsetScaleY;
     ctx.translate(cx, cy);
-    ctx.rotate((s.rot * Math.PI) / 180);
 
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
-    ctx.shadowBlur = 5;
-    ctx.shadowOffsetY = 2;
+    if (spec.xStretchComp !== 1.0) {
+      ctx.scale(1 / spec.xStretchComp, 1);
+    }
+    ctx.rotate((layer.rot * Math.PI) / 180);
+
+    // Không dùng shadowBlur lớn (gây mờ chữ); chỉ dùng nét vector siêu sắc nét như decal in vinyl thật
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
 
     if (hasDrawn) {
-      ctx.scale(s.scale, s.scale);
       const padW = 480;
       const padH = 165;
-      // Scale 2.05 giúp toàn bộ bảng vẽ 480px nằm gọn đẹp (~984px) trong khung trung tâm Nắp Capo
-      ctx.scale(2.05, 2.05);
-      for (const st of s.strokes) {
+      const effScale = layer.scale * spec.drawPadScale;
+      ctx.scale(effScale, effScale);
+
+      let minPX = padW;
+      let maxPX = 0;
+      let minPY = padH;
+      let maxPY = 0;
+
+      for (const st of layer.strokes) {
         if (st.points.length < 2) continue;
         ctx.beginPath();
         ctx.strokeStyle = st.color;
-        ctx.lineWidth = st.width * 1.4;
+        ctx.lineWidth = st.width * 1.45;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         const p0 = st.points[0];
         ctx.moveTo(p0.x - padW / 2, p0.y - padH / 2);
-        // Quadratic Bezier smoothing for organic calligraphy strokes
+        for (const pt of st.points) {
+          if (pt.x < minPX) minPX = pt.x;
+          if (pt.x > maxPX) maxPX = pt.x;
+          if (pt.y < minPY) minPY = pt.y;
+          if (pt.y > maxPY) maxPY = pt.y;
+        }
         for (let i = 1; i < st.points.length - 1; i++) {
           const curr = st.points[i];
           const next = st.points[i + 1];
@@ -231,99 +622,197 @@ export class HoodSignatureTextureController {
         ctx.lineTo(last.x - padW / 2, last.y - padH / 2);
         ctx.stroke();
       }
+
+      const halfW = (Math.max(maxPX - minPX, 80) * effScale) / (2 * spec.xStretchComp);
+      const halfH = (Math.max(maxPY - minPY, 60) * effScale) / 2;
+      slot.lastBounds = {
+        minX: cx - halfW,
+        maxX: cx + halfW,
+        minY: cy - halfH,
+        maxY: cy + halfH,
+      };
     } else if (hasTyped) {
-      const label = s.text.trim();
-      const baseFontSize = 240;
-      ctx.font = `${baseFontSize}px "${s.fontFamily}", cursive`;
+      const label = layer.text.trim();
+      const baseFontSize = spec.baseFontSize;
+      const lineHeight = baseFontSize * 1.18;
+
+      ctx.font = `${baseFontSize}px "${layer.fontFamily}", cursive`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      // Đo cả bề rộng thực tế lẫn đuôi nét chữ ký (swash) để tự động co giãn vừa khít trong khung Capo
-      const m = ctx.measureText(label);
-      const visualW = Math.max(
-        m.width,
-        (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0),
-        1
-      );
-      const desiredW = visualW * s.scale;
-      const maxAllowedW = s.scale > 1 ? Math.min(FRAME_W - 56, SAFE_TEXT_MAX_W * 1.05) : SAFE_TEXT_MAX_W;
-      const fitRatio = desiredW > maxAllowedW ? maxAllowedW / desiredW : 1;
-      const effectiveScale = s.scale * fitRatio;
+      const measureVisualW = (str: string): number => {
+        const m = ctx.measureText(str);
+        return Math.max(
+          m.width,
+          (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0),
+          1
+        );
+      };
+
+      // Tự động xuống dòng theo khoảng trắng khi chữ chạm khung
+      const maxLineWUnscaled = safeTextUncompressedW / Math.max(layer.scale, 0.4);
+      const words = label.split(/\s+/).filter(Boolean);
+      const lines: string[] = [];
+
+      if (words.length <= 1) {
+        lines.push(label);
+      } else {
+        let currentLine = words[0];
+        for (let i = 1; i < words.length; i++) {
+          const candidate = `${currentLine} ${words[i]}`;
+          if (measureVisualW(candidate) <= maxLineWUnscaled) {
+            currentLine = candidate;
+          } else {
+            lines.push(currentLine);
+            currentLine = words[i];
+          }
+        }
+        lines.push(currentLine);
+      }
+
+      let maxRenderedLineW = 1;
+      for (const ln of lines) {
+        const w = measureVisualW(ln);
+        if (w > maxRenderedLineW) maxRenderedLineW = w;
+      }
+      const totalBlockH = (lines.length - 1) * lineHeight + baseFontSize * 1.05;
+
+      const widthFit = safeTextUncompressedW / (maxRenderedLineW * layer.scale);
+      const heightFit = safeCanvasH / (totalBlockH * layer.scale);
+      const fitRatio = Math.min(1, widthFit, heightFit);
+      const effectiveScale = layer.scale * fitRatio;
 
       ctx.scale(effectiveScale, effectiveScale);
-      ctx.fillStyle = s.color;
+      ctx.fillStyle = layer.color;
 
-      const extraStroke = Math.max(0, (s.width - 2) * 1.8);
+      const startY = -((lines.length - 1) * lineHeight) / 2;
+      const strokeFactor = baseFontSize / 240;
+      const extraStroke = Math.max(0, (layer.width - 2) * 1.9 * strokeFactor);
+
       if (extraStroke > 0.2) {
-        ctx.strokeStyle = s.color;
+        ctx.strokeStyle = layer.color;
         ctx.lineWidth = extraStroke;
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
         ctx.miterLimit = 2;
-        ctx.strokeText(label, 0, 0);
-        // Disable shadow on inner fill pass so the outer stroke casts one clean shadow
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
+        lines.forEach((ln, idx) => {
+          ctx.strokeText(ln, 0, startY + idx * lineHeight);
+        });
       }
-      ctx.fillText(label, 0, 0);
+
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, 0, startY + idx * lineHeight);
+      });
+
+      const halfW = (maxRenderedLineW * effectiveScale) / (2 * spec.xStretchComp);
+      const halfH = (totalBlockH * effectiveScale) / 2;
+      slot.lastBounds = {
+        minX: cx - halfW,
+        maxX: cx + halfW,
+        minY: cy - halfH,
+        maxY: cy + halfH,
+      };
     }
 
     ctx.restore();
   }
 
-  /** Cập nhật tốc độ cao 60 FPS khi đang vẽ tay / kéo slider (dùng 1024x1024 rồi tự nét lại 2048x2048 sau 180ms). */
-  scheduleRedraw(sig: SignatureState, onUpdated?: () => void): void {
-    this.latestSig = sig;
-    if (this.hiResTimer !== null) {
-      window.clearTimeout(this.hiResTimer);
-      this.hiResTimer = null;
+  /** Cập nhật tốc độ cao 60 FPS cho đúng vùng thay đổi (không vẽ lại thừa các vùng khác!). */
+  scheduleRedrawAll(sig: SignatureState, onUpdated?: () => void): void {
+    ALL_SIGNATURE_PLACEMENTS.forEach((p) => {
+      const layer = sig.zones?.[p] || (p === sig.placement ? sig : null);
+      if (!layer) return;
+      const slot = this.slots[p];
+      if (slot.lastLayerRef === layer) return;
+      slot.lastLayerRef = layer;
+      this.scheduleRedrawZone(p, layer, onUpdated);
+    });
+  }
+
+  scheduleRedrawZone(
+    placement: SignaturePlacement,
+    layer: SignatureZoneLayer,
+    onUpdated?: () => void
+  ): void {
+    const slot = this.slots[placement];
+    slot.latestLayer = layer;
+    slot.lastLayerRef = layer;
+
+    if (slot.hiResTimer !== null) {
+      window.clearTimeout(slot.hiResTimer);
+      slot.hiResTimer = null;
     }
 
-    if (this.pendingRaf === null) {
-      this.pendingRaf = requestAnimationFrame(() => {
-        this.pendingRaf = null;
-        if (!this.latestSig || !this.liveCtx) return;
-        this.drawToCanvas(this.liveCtx, 1024, this.latestSig);
-        this.liveTexture.needsUpdate = true;
-        if (this.material.map !== this.liveTexture) {
-          this.material.map = this.liveTexture;
-          this.material.needsUpdate = true;
-        }
+    if (!layerHasContent(layer)) {
+      slot.lastBounds = null;
+      if (slot.liveCtx && slot.liveCanvas) {
+        slot.liveCtx.clearRect(0, 0, slot.liveCanvas.width, slot.liveCanvas.height);
+        if (slot.liveTexture) slot.liveTexture.needsUpdate = true;
+      }
+      if (slot.hiResCtx && slot.hiResCanvas) {
+        slot.hiResCtx.clearRect(0, 0, slot.hiResCanvas.width, slot.hiResCanvas.height);
+        if (slot.hiResTexture) slot.hiResTexture.needsUpdate = true;
+      }
+      onUpdated?.();
+      return;
+    }
+
+    if (slot.pendingRaf === null) {
+      slot.pendingRaf = requestAnimationFrame(() => {
+        slot.pendingRaf = null;
+        if (!slot.latestLayer) return;
+        const { ctx, tex, w, h } = this.ensureSlotCanvases(placement, false);
+        if (!ctx) return;
+        this.drawLayerToCanvas(placement, ctx, w, h, slot.latestLayer);
+        tex.needsUpdate = true;
+        this.bindTextureToSlot(slot, tex);
         onUpdated?.();
       });
     }
 
-    this.hiResTimer = window.setTimeout(() => {
-      this.hiResTimer = null;
-      if (!this.latestSig) return;
-      this.redrawHiResNow(this.latestSig);
+    slot.hiResTimer = window.setTimeout(() => {
+      slot.hiResTimer = null;
+      if (!slot.latestLayer) return;
+      this.redrawZoneHiResNow(placement, slot.latestLayer);
       onUpdated?.();
-    }, 180);
+    }, 120);
   }
 
-  /** Render độ nét tối đa 2048x2048 (dùng khi hoàn tất thao tác & chụp PNG). */
-  redrawHiResNow(s: SignatureState): void {
-    if (!this.hiResCtx) return;
-    this.drawToCanvas(this.hiResCtx, 2048, s);
-    this.hiResTexture.needsUpdate = true;
-    if (this.material.map !== this.hiResTexture) {
-      this.material.map = this.hiResTexture;
-      this.material.needsUpdate = true;
+  redrawZoneHiResNow(placement: SignaturePlacement, layer: SignatureZoneLayer): void {
+    const slot = this.slots[placement];
+    slot.latestLayer = layer;
+    slot.lastLayerRef = layer;
+
+    if (!layerHasContent(layer)) {
+      slot.lastBounds = null;
+      return;
     }
+
+    const { ctx, tex, w, h } = this.ensureSlotCanvases(placement, true);
+    if (!ctx) return;
+    this.drawLayerToCanvas(placement, ctx, w, h, layer);
+    tex.needsUpdate = true;
+    this.bindTextureToSlot(slot, tex);
+  }
+
+  /** Render độ nét tối đa toàn bộ các vùng đang có nội dung (khi nạp xe & trước khi xuất PNG Full HD). */
+  redrawAllHiResNow(sig: SignatureState): void {
+    ALL_SIGNATURE_PLACEMENTS.forEach((p) => {
+      const layer = sig.zones?.[p] || (p === sig.placement ? sig : null);
+      if (layer) {
+        this.redrawZoneHiResNow(p, layer);
+      }
+    });
   }
 
   dispose(): void {
-    if (this.pendingRaf !== null) {
-      cancelAnimationFrame(this.pendingRaf);
-      this.pendingRaf = null;
-    }
-    if (this.hiResTimer !== null) {
-      window.clearTimeout(this.hiResTimer);
-      this.hiResTimer = null;
-    }
-    this.liveTexture.dispose();
-    this.hiResTexture.dispose();
-    this.material.dispose();
+    ALL_SIGNATURE_PLACEMENTS.forEach((p) => {
+      const slot = this.slots[p];
+      if (slot.pendingRaf !== null) cancelAnimationFrame(slot.pendingRaf);
+      if (slot.hiResTimer !== null) window.clearTimeout(slot.hiResTimer);
+      slot.liveTexture?.dispose();
+      slot.hiResTexture?.dispose();
+      slot.material.dispose();
+    });
   }
 }

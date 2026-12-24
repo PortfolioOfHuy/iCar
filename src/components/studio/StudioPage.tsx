@@ -49,7 +49,28 @@ export function StudioPage() {
     }
     if (decoded.finish) store.setFinish(decoded.finish);
     if (decoded.sig) {
-      useStudioStore.setState({ sig: { ...store.sig, ...decoded.sig } });
+      const curState = useStudioStore.getState();
+      const targetPlacement = decoded.sig.placement || 'hood';
+      const baseLayer = curState.sig.zones[targetPlacement];
+      const mergedLayer = {
+        ...baseLayer,
+        ...(decoded.sig.mode ? { mode: decoded.sig.mode } : {}),
+        ...(decoded.sig.strokes ? { strokes: decoded.sig.strokes } : {}),
+        ...(decoded.sig.text !== undefined ? { text: decoded.sig.text } : {}),
+        ...(decoded.sig.fontFamily ? { fontFamily: decoded.sig.fontFamily } : {}),
+        ...(decoded.sig.color ? { color: decoded.sig.color } : {}),
+        ...(decoded.sig.width !== undefined ? { width: decoded.sig.width } : {}),
+        ...(decoded.sig.x !== undefined ? { x: decoded.sig.x } : {}),
+        ...(decoded.sig.y !== undefined ? { y: decoded.sig.y } : {}),
+        ...(decoded.sig.scale !== undefined ? { scale: decoded.sig.scale } : {}),
+        ...(decoded.sig.rot !== undefined ? { rot: decoded.sig.rot } : {}),
+      };
+      const nextZones = { ...curState.sig.zones, [targetPlacement]: mergedLayer };
+      const nextSig = { placement: targetPlacement, ...mergedLayer, zones: nextZones };
+      useStudioStore.setState({
+        sig: nextSig,
+        sigsByModel: { ...curState.sigsByModel, [decoded.model]: nextSig },
+      });
     }
     if (decoded.camera) {
       pendingQrPoseRef.current = decoded.camera;
