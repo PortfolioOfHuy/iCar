@@ -173,7 +173,7 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
   );
 
   return (
-    <section id="s-3d" className="w-full bg-[#0a0807] border-b border-[#e4d6cd]/15 scroll-mt-[60px]">
+    <section id="s-3d" className="w-full bg-[#0a0807] border-b border-[#e4d6cd]/15 scroll-mt-[56px] sm:scroll-mt-[60px]">
       <div className="flex flex-col lg:flex-row w-full items-stretch lg:items-start">
         <ErrorBoundary fallbackTitle="Sân khấu 3D cần khởi động lại">
           <Viewport3D

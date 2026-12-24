@@ -14,7 +14,7 @@ export function Footer({ onSelectModel }: FooterProps) {
           <p>© 2026 iCAUR Việt Nam — Công ty TNHH Thương mại GEL-O&amp;J.</p>
         </div>
 
-        <div className="flex items-center gap-6 font-medium">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-medium">
           <button
             type="button"
             onClick={() => onSelectModel('V23', true)}

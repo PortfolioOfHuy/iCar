@@ -84,7 +84,7 @@ export function Viewport3D({
   };
 
   return (
-    <div className="sticky top-[60px] z-30 lg:self-start lg:flex-1 min-w-0 flex flex-col bg-[#0a0807] border-b border-[#e4d6cd]/15 lg:border-b-0">
+    <div className="sticky top-[56px] sm:top-[60px] z-30 lg:self-start lg:flex-1 min-w-0 flex flex-col bg-[#0a0807] border-b border-[#e4d6cd]/15 lg:border-b-0">
       {/* Sticky Stage on BOTH Mobile & Desktop (so right panel scrolls cleanly with the whole page!) */}
       <div
         id="transparentStageWrapper"
@@ -97,12 +97,12 @@ export function Viewport3D({
         }`}
       >
         {/* Top Minimal Showroom Overlay */}
-        <div className="relative z-20 px-4 sm:px-7 pt-3.5 sm:pt-5 flex items-start justify-between gap-2 pointer-events-none">
-          <div>
-            <h1 className="text-[16px] sm:text-xl font-semibold text-white tracking-tight leading-tight drop-shadow-xs">
+        <div className="relative z-20 px-3 sm:px-7 pt-2.5 sm:pt-5 flex items-start justify-between gap-2 pointer-events-none">
+          <div className="min-w-0">
+            <h1 className="text-[15px] sm:text-xl font-semibold text-white tracking-tight leading-tight drop-shadow-xs truncate">
               iCAUR {model}
             </h1>
-            <p className="text-[12.5px] sm:text-[13.5px] text-[#e4d6cd]/90 mt-0.5">
+            <p className="text-[11.5px] sm:text-[13.5px] text-[#e4d6cd]/90 mt-0.5 truncate">
               {vehicleMeta.trim}
               <span className="hidden sm:inline text-[#c49f70] font-medium">
                 {' '}
@@ -111,20 +111,20 @@ export function Viewport3D({
             </p>
           </div>
 
-          {/* Utility Icon Buttons (Ver 23 Dark Glass + Champagne Gold) */}
-          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+          {/* Utility Icon Buttons (compact 34px on 360px phones so all 5 icons fit without crowding!) */}
+          <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={onTogglePanMode}
               title={panMode ? 'Đang kéo dịch khung hình (nhấn để quay lại xoay 360°)' : 'Kéo dịch khung hình (hoặc giữ chuột phải / 2 ngón tay)'}
               aria-label="Kéo dịch khung hình"
-              className={`h-[38px] min-w-[38px] px-2.5 sm:px-3.5 rounded-lg border text-[13px] font-medium transition-colors inline-flex items-center justify-center gap-1.5 backdrop-blur-md ${
+              className={`h-[34px] sm:h-[38px] min-w-[34px] sm:min-w-[38px] px-0 sm:px-3.5 rounded-lg border text-[13px] font-medium transition-colors inline-flex items-center justify-center gap-1.5 backdrop-blur-md ${
                 panMode
                   ? 'bg-[#c49f70] text-[#231815] border-[#c49f70] font-semibold'
                   : 'bg-[#120f0e]/88 text-[#e4d6cd] border-[#e4d6cd]/25 hover:border-[#c49f70] hover:text-white'
               }`}
             >
-              <Hand className={`w-4 h-4 ${panMode ? '' : 'text-[#c49f70]'}`} strokeWidth={1.8} />
+              <Hand className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${panMode ? '' : 'text-[#c49f70]'}`} strokeWidth={1.8} />
               <span className="hidden sm:inline">{panMode ? 'Đang dịch khung' : 'Dịch khung'}</span>
             </button>
 
@@ -133,14 +133,14 @@ export function Viewport3D({
               onClick={toggleAutoRotate}
               title={autoRotate ? 'Dừng tự xoay' : 'Tự xoay 360°'}
               aria-label="Tự xoay 360 độ"
-              className={`h-[38px] min-w-[38px] px-2.5 sm:px-3.5 rounded-lg border text-[13px] font-medium transition-colors inline-flex items-center justify-center gap-1.5 backdrop-blur-md ${
+              className={`h-[34px] sm:h-[38px] min-w-[34px] sm:min-w-[38px] px-0 sm:px-3.5 rounded-lg border text-[13px] font-medium transition-colors inline-flex items-center justify-center gap-1.5 backdrop-blur-md ${
                 autoRotate
                   ? 'bg-[#c49f70] text-[#231815] border-[#c49f70] font-semibold'
                   : 'bg-[#120f0e]/88 text-[#e4d6cd] border-[#e4d6cd]/25 hover:border-[#c49f70] hover:text-white'
               }`}
             >
               <RefreshCw
-                className={`w-4 h-4 ${autoRotate ? 'animate-spin' : 'text-[#c49f70]'}`}
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${autoRotate ? 'animate-spin' : 'text-[#c49f70]'}`}
                 strokeWidth={1.8}
               />
               <span className="hidden sm:inline">Xoay 360°</span>
@@ -151,13 +151,13 @@ export function Viewport3D({
               onClick={toggleAlphaGrid}
               title="Bật / tắt lưới kiểm tra nền trong suốt"
               aria-label="Lưới nền trong suốt"
-              className={`w-[38px] h-[38px] rounded-lg border transition-colors inline-flex items-center justify-center backdrop-blur-md ${
+              className={`w-[34px] h-[34px] sm:w-[38px] sm:h-[38px] rounded-lg border transition-colors inline-flex items-center justify-center backdrop-blur-md ${
                 showAlphaGrid
                   ? 'bg-[#c49f70] text-[#231815] border-[#c49f70]'
                   : 'bg-[#120f0e]/88 text-[#c49f70] border-[#e4d6cd]/25 hover:border-[#c49f70] hover:text-white'
               }`}
             >
-              <Grid2x2 className="w-4 h-4" strokeWidth={1.8} />
+              <Grid2x2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={1.8} />
             </button>
 
             <button
@@ -165,9 +165,9 @@ export function Viewport3D({
               onClick={() => setConfirmResetOpen(true)}
               title={`Khôi phục mặc định cho iCAUR ${model}`}
               aria-label={`Khôi phục mặc định cho iCAUR ${model}`}
-              className="w-[38px] h-[38px] rounded-lg bg-[#120f0e]/88 backdrop-blur-md text-[#e4d6cd]/90 border border-[#e4d6cd]/25 hover:border-[#c49f70] hover:text-[#c49f70] transition-colors inline-flex items-center justify-center"
+              className="w-[34px] h-[34px] sm:w-[38px] sm:h-[38px] rounded-lg bg-[#120f0e]/88 backdrop-blur-md text-[#e4d6cd]/90 border border-[#e4d6cd]/25 hover:border-[#c49f70] hover:text-[#c49f70] transition-colors inline-flex items-center justify-center"
             >
-              <RotateCcw className="w-4 h-4" strokeWidth={1.8} />
+              <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={1.8} />
             </button>
 
             {/* Mobile-only Stage Expand/Collapse Toggle */}
@@ -176,12 +176,12 @@ export function Viewport3D({
               onClick={() => setMobileExpanded((v) => !v)}
               title={mobileExpanded ? 'Thu gọn sân khấu 3D' : 'Phóng to sân khấu 3D'}
               aria-label={mobileExpanded ? 'Thu gọn sân khấu 3D' : 'Phóng to sân khấu 3D'}
-              className="lg:hidden w-[38px] h-[38px] rounded-lg bg-[#120f0e]/88 backdrop-blur-md text-[#e4d6cd]/90 border border-[#e4d6cd]/25 hover:border-[#c49f70] hover:text-[#c49f70] transition-colors inline-flex items-center justify-center"
+              className="lg:hidden w-[34px] h-[34px] sm:w-[38px] sm:h-[38px] rounded-lg bg-[#120f0e]/88 backdrop-blur-md text-[#e4d6cd]/90 border border-[#e4d6cd]/25 hover:border-[#c49f70] hover:text-[#c49f70] transition-colors inline-flex items-center justify-center"
             >
               {mobileExpanded ? (
-                <Minimize2 className="w-4 h-4" strokeWidth={1.8} />
+                <Minimize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={1.8} />
               ) : (
-                <Maximize2 className="w-4 h-4" strokeWidth={1.8} />
+                <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={1.8} />
               )}
             </button>
           </div>
@@ -237,14 +237,14 @@ export function Viewport3D({
         <div className="relative z-20 px-2.5 sm:px-7 pb-2.5 sm:pb-5 flex flex-col items-center gap-2 pointer-events-none">
           {showDragHint && (
             <div
-              className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 backdrop-blur-md border transition-colors ${
+              className={`max-w-[92vw] px-3 py-1 rounded-full text-[11px] sm:text-[12px] font-medium inline-flex items-center gap-1.5 backdrop-blur-md border transition-colors ${
                 draggingSig || dragSignatureLock
                   ? 'bg-[#c49f70]/95 text-[#231815] border-[#c49f70] font-semibold shadow-md'
                   : 'bg-[#120f0e]/85 text-[#e4d6cd] border-[#e4d6cd]/25'
               }`}
             >
               <Move className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-              <span>
+              <span className="truncate">
                 {draggingSig
                   ? `Đang kéo vị trí trên ${placementLabel}...`
                   : dragSignatureLock

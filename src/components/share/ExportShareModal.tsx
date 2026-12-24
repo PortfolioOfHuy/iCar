@@ -301,7 +301,7 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
           </div>
 
           {/* RIGHT: Lead Form OR Hosted QR */}
-          <div className="lg:col-span-6 flex flex-col justify-between bg-[#1a1411] border border-[#e4d6cd]/18 rounded-xl p-5 space-y-4">
+          <div className="lg:col-span-6 flex flex-col justify-between bg-[#1a1411] border border-[#e4d6cd]/18 rounded-xl p-3.5 sm:p-5 space-y-4 min-w-0">
             {editingLead ? (
               <form onSubmit={handleSubmitLead} noValidate className="flex flex-col justify-between h-full space-y-4">
                 <div className="space-y-1">
@@ -456,18 +456,18 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                 </div>
 
                 <div className="space-y-2.5 pt-2 border-t border-white/10">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                     <input
                       type="text"
                       readOnly
                       value={qrTargetUrl}
                       aria-label="Đường dẫn tải ảnh"
-                      className="flex-1 h-[38px] px-3 rounded-lg bg-[#120f0e] border border-[#e4d6cd]/18 text-[11.5px] text-[#e4d6cd]/80 focus:outline-none"
+                      className="flex-1 min-w-0 h-[38px] px-2.5 sm:px-3 rounded-lg bg-[#120f0e] border border-[#e4d6cd]/18 text-[11.5px] text-[#e4d6cd]/80 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleCopyQrLink}
-                      className="h-[38px] px-3 rounded-lg bg-[#120f0e] hover:bg-[#c49f70] hover:text-[#231815] border border-[#c49f70]/45 text-[12px] font-medium text-[#c49f70] transition-colors whitespace-nowrap"
+                      className="h-[38px] px-2.5 sm:px-3 rounded-lg bg-[#120f0e] hover:bg-[#c49f70] hover:text-[#231815] border border-[#c49f70]/45 text-[11.5px] sm:text-[12px] font-medium text-[#c49f70] transition-colors whitespace-nowrap shrink-0"
                     >
                       Copy Link
                     </button>
@@ -477,39 +477,39 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Mở ảnh gốc trên Host"
-                        className="h-[38px] w-[38px] rounded-lg bg-[#120f0e] hover:bg-[#c49f70] hover:text-[#231815] border border-[#c49f70]/45 text-[#c49f70] flex items-center justify-center transition-colors"
+                        className="h-[38px] w-[38px] shrink-0 rounded-lg bg-[#120f0e] hover:bg-[#c49f70] hover:text-[#231815] border border-[#c49f70]/45 text-[#c49f70] flex items-center justify-center transition-colors"
                       >
                         <ExternalLink className="w-4 h-4" strokeWidth={1.8} />
                       </a>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={handleCopyImage}
-                      className="h-[42px] px-2 rounded-lg bg-[#120f0e] hover:border-[#c49f70] hover:text-[#c49f70] border border-[#e4d6cd]/20 text-[#e4d6cd] text-[12px] font-medium transition-colors inline-flex items-center justify-center gap-1.5"
+                      className="h-[44px] px-1.5 sm:px-2 rounded-xl bg-[#120f0e] hover:border-[#c49f70] hover:text-[#c49f70] border border-[#e4d6cd]/20 text-[#e4d6cd] text-[11.5px] sm:text-[12px] font-medium transition-colors inline-flex items-center justify-center gap-1 sm:gap-1.5"
                     >
-                      <Copy className="w-3.5 h-3.5" strokeWidth={1.8} />
-                      <span>Copy Ảnh</span>
+                      <Copy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+                      <span className="truncate">Copy Ảnh</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleNativeShare}
-                      className="h-[42px] px-2 rounded-lg bg-[#120f0e] hover:border-[#c49f70] hover:text-[#c49f70] border border-[#e4d6cd]/20 text-[#e4d6cd] text-[12px] font-medium transition-colors inline-flex items-center justify-center gap-1.5"
+                      className="h-[44px] px-1.5 sm:px-2 rounded-xl bg-[#120f0e] hover:border-[#c49f70] hover:text-[#c49f70] border border-[#e4d6cd]/20 text-[#e4d6cd] text-[11.5px] sm:text-[12px] font-medium transition-colors inline-flex items-center justify-center gap-1 sm:gap-1.5"
                     >
-                      <Share2 className="w-3.5 h-3.5" strokeWidth={1.8} />
-                      <span>Chia sẻ</span>
+                      <Share2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />
+                      <span className="truncate">Chia sẻ</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleDownloadDirect}
-                      className="cta-primary h-[44px] px-2 rounded-xl text-[12px] inline-flex items-center justify-center gap-1.5"
+                      className="cta-primary h-[44px] px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-[12px] inline-flex items-center justify-center gap-1 sm:gap-1.5"
                     >
-                      <Download className="w-3.5 h-3.5" strokeWidth={2} />
-                      <span>Tải Ảnh</span>
+                      <Download className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+                      <span className="truncate">Tải Ảnh</span>
                     </button>
                   </div>
                 </div>

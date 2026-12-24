@@ -83,15 +83,15 @@ export function ControlPanel({
         )}
       </div>
 
-      {/* Bottom Summary + Signature Orange Export Action (generous horizontal padding!) */}
-      <div className="sticky bottom-0 z-20 lg:static px-5 sm:px-7 lg:px-8 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:py-5 bg-[#120f0e] border-t border-[#e4d6cd]/18 shadow-[0_-8px_24px_rgba(0,0,0,0.45)] lg:shadow-none space-y-3">
-        <div className="flex items-center justify-between text-[13px] text-[#e4d6cd]/85">
-          <div className="flex items-center gap-2">
+      {/* Bottom Summary + Signature Orange Export Action */}
+      <div className="sticky bottom-0 z-20 lg:static px-3.5 sm:px-7 lg:px-8 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] lg:py-5 bg-[#120f0e] border-t border-[#e4d6cd]/18 shadow-[0_-8px_24px_rgba(0,0,0,0.45)] lg:shadow-none space-y-2.5 sm:space-y-3">
+        <div className="flex items-center justify-between text-[12.5px] sm:text-[13px] text-[#e4d6cd]/85 gap-2">
+          <div className="flex items-center gap-2 min-w-0 truncate">
             <span className="font-semibold text-white">iCAUR {model}</span>
             <span aria-hidden="true" className="text-[#c49f70]">·</span>
             <span className="text-[#c49f70] font-medium">{FINISH_PRESETS[finish].label.split(' ').slice(-1)[0]}</span>
           </div>
-          <div className="flex items-center gap-1.5" title="Capo · Cửa · Thân">
+          <div className="flex items-center gap-1.5 shrink-0" title="Capo · Cửa · Thân">
             <span
               className="w-4 h-4 rounded-sm border border-white/40"
               style={{ backgroundColor: carPaint.hood.hex }}
@@ -110,7 +110,7 @@ export function ControlPanel({
         <button
           type="button"
           onClick={onOpenExport}
-          className="w-full cta-primary h-[50px] px-5 rounded-xl text-[13px] sm:text-[13.5px] inline-flex items-center justify-center gap-2.5"
+          className="w-full cta-primary min-h-[46px] sm:h-[50px] px-3 sm:px-5 py-2.5 rounded-xl text-[12px] sm:text-[13.5px] inline-flex items-center justify-center gap-2 text-center leading-tight"
         >
           <SquareArrowOutUpRight className="w-4 h-4 shrink-0" strokeWidth={2.1} />
           <span>XUẤT ẢNH TRONG SUỐT &amp; CHIA SẺ</span>
