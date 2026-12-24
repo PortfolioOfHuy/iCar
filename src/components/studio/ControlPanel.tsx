@@ -7,6 +7,7 @@ import { SignatureControls } from './SignatureControls';
 
 interface ControlPanelProps {
   onSelectZone: (zone: PaintZone, moveCamera: boolean) => void;
+  onFocusPaint: () => void;
   onFocusHoodCamera: () => void;
   onFocusSignature: () => void;
   onLiveSignatureChange: (sig: SignatureState) => void;
@@ -15,6 +16,7 @@ interface ControlPanelProps {
 
 export function ControlPanel({
   onSelectZone,
+  onFocusPaint,
   onFocusHoodCamera,
   onFocusSignature,
   onLiveSignatureChange,
@@ -34,8 +36,8 @@ export function ControlPanel({
           type="button"
           role="tab"
           aria-selected={activeTab === 'paint'}
-          onClick={() => setActiveTab('paint')}
-          className={`relative h-[50px] text-[13px] transition-colors inline-flex items-center justify-center gap-2 ${
+          onClick={onFocusPaint}
+          className={`relative h-[48px] sm:h-[50px] text-[13px] transition-colors inline-flex items-center justify-center gap-2 ${
             activeTab === 'paint'
               ? 'font-semibold text-[#111111]'
               : 'font-normal text-[#777777] hover:text-[#111111]'

@@ -93,7 +93,7 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
   const handleSelectZone = useCallback(
     (zone: PaintZone, moveCamera: boolean) => {
       setActiveZone(zone, true);
-      if (moveCamera && zone === 'hood') requestCameraView('front34');
+      if (moveCamera && (zone === 'hood' || zone === 'body')) requestCameraView('front34');
       if (moveCamera && zone === 'doors') requestCameraView('side');
     },
     [setActiveZone, requestCameraView]
@@ -105,6 +105,15 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
     },
     [requestCameraView]
   );
+
+  const handleFocusPaint = useCallback(() => {
+    const st = useStudioStore.getState();
+    const shouldZoomOut = st.activeTab === 'sign' || st.activeCameraPreset === 'hood';
+    setActiveTab('paint');
+    if (shouldZoomOut) {
+      requestCameraView('front34');
+    }
+  }, [setActiveTab, requestCameraView]);
 
   const handleFocusSignature = useCallback(() => {
     setActiveTab('sign');
@@ -130,6 +139,7 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
 
         <ControlPanel
           onSelectZone={handleSelectZone}
+          onFocusPaint={handleFocusPaint}
           onFocusHoodCamera={() => handleCameraPreset('hood')}
           onFocusSignature={handleFocusSignature}
           onLiveSignatureChange={handleLiveSignatureChange}
