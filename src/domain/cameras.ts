@@ -11,6 +11,7 @@ export const CAMERA_PRESET_OPTIONS: CameraPresetOption[] = [
   { id: 'front', label: 'Chính Diện' },
   { id: 'side', label: 'Ngang Hông' },
   { id: 'hood', label: 'Cận Nắp Capo', highlight: true },
+  { id: 'roof', label: 'Nóc Xe 3D' },
   { id: 'rear34', label: 'Góc 3/4 Sau' },
 ];
 
@@ -46,6 +47,10 @@ export function getCameraPresetPose(view: CameraPresetId, model: ModelId): Camer
     case 'rear': {
       const rz = isV27 ? -5.35 : -4.85;
       return { pos: [0, 1.42, rz], target: [0, 0.96, -1.0] };
+    }
+    case 'roof': {
+      const dist = isV27 ? 5.25 : 4.65;
+      return { pos: [dist * 0.62, 3.65, dist * 0.68], target: [0, 1.82, -0.15] };
     }
     case 'rear34':
       return { pos: [-5.0, 2.05, -5.4], target: [0, 0.92, 0] };

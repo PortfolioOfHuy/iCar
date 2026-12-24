@@ -23,6 +23,8 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
   const model = useStudioStore((s) => s.model);
   const activeTab = useStudioStore((s) => s.activeTab);
   const dragSignatureLock = useStudioStore((s) => s.dragSignatureLock);
+  const selectedStickerId = useStudioStore((s) => s.selectedStickerId);
+  const snowEnabled = useStudioStore((s) => s.snowEnabled);
   const finish = useStudioStore((s) => s.finish);
   const carPaint = useStudioStore((s) => s.cars[s.model]);
   const sig = useStudioStore((s) => s.sig);
@@ -32,6 +34,7 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
   const setActiveZone = useStudioStore((s) => s.setActiveZone);
   const setActiveTab = useStudioStore((s) => s.setActiveTab);
   const setSigPlacement = useStudioStore((s) => s.setSigPlacement);
+  const setDecorFocus = useStudioStore((s) => s.setDecorFocus);
   const setDragSignatureLock = useStudioStore((s) => s.setDragSignatureLock);
   const setLoadingState = useStudioStore((s) => s.setLoadingState);
   const setModelBadge = useStudioStore((s) => s.setModelBadge);
@@ -68,6 +71,26 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
         }
         st.setSigTransform({ x, y }, placement);
       },
+      onStickerDrag: (placement, stickerId, x, y) => {
+        const st = useStudioStore.getState();
+        if (st.decorFocus !== placement) {
+          st.setDecorFocus(placement);
+        }
+        if (st.selectedStickerId !== stickerId) {
+          st.selectSticker(stickerId);
+        }
+        st.updateSticker(stickerId, { x, y }, placement);
+      },
+      onRoofPropDrag: (propId, x, z) => {
+        const st = useStudioStore.getState();
+        if (st.decorFocus !== 'roof') {
+          st.setDecorFocus('roof');
+        }
+        if (st.selectedRoofPropId !== propId) {
+          st.selectRoofProp(propId);
+        }
+        st.updateRoofProp(propId, { x, z });
+      },
       onSignatureDraggingChange: (dragging, placement) => {
         setDraggingSig(dragging);
         setDraggingPlacement(dragging ? placement : undefined);
@@ -77,7 +100,8 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
     engineRef.current = engine;
 
     const st = useStudioStore.getState();
-    engine.setInteractionMode(st.activeTab, st.dragSignatureLock);
+    engine.setInteractionMode(st.activeTab, st.dragSignatureLock, st.selectedStickerId);
+    engine.setSnowEnabled(st.snowEnabled);
     engine.loadModel(st.model, st.cars[st.model], st.finish, st.sig);
 
     return () => {
@@ -94,8 +118,12 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
   }, [model, engineRef]);
 
   useEffect(() => {
-    engineRef.current?.setInteractionMode(activeTab, dragSignatureLock);
-  }, [activeTab, dragSignatureLock, engineRef]);
+    engineRef.current?.setInteractionMode(activeTab, dragSignatureLock, selectedStickerId);
+  }, [activeTab, dragSignatureLock, selectedStickerId, engineRef]);
+
+  useEffect(() => {
+    engineRef.current?.setSnowEnabled(snowEnabled);
+  }, [snowEnabled, engineRef]);
 
   useEffect(() => {
     engineRef.current?.setPanMode(panMode);
@@ -137,8 +165,9 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
 
   const handleFocusPaint = useCallback(() => {
     const st = useStudioStore.getState();
-    const closeupPresets: CameraPresetId[] = ['hood', 'doorLeft', 'doorRight', 'rear'];
-    const shouldZoomOut = st.activeTab === 'sign' || closeupPresets.includes(st.activeCameraPreset);
+    const closeupPresets: CameraPresetId[] = ['hood', 'doorLeft', 'doorRight', 'rear', 'roof'];
+    const shouldZoomOut =
+      st.activeTab === 'sign' || st.activeTab === 'decor' || closeupPresets.includes(st.activeCameraPreset);
     setActiveTab('paint');
     setDragSignatureLock(false);
     if (shouldZoomOut) {
@@ -152,6 +181,14 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
     requestCameraView(SIGNATURE_PLACEMENT_LABELS[st.sig.placement].cameraView);
   }, [setActiveTab, requestCameraView]);
 
+  const handleFocusDecor = useCallback(() => {
+    const st = useStudioStore.getState();
+    setActiveTab('decor');
+    const view =
+      st.decorFocus === 'roof' ? 'roof' : SIGNATURE_PLACEMENT_LABELS[st.decorFocus].cameraView;
+    requestCameraView(view);
+  }, [setActiveTab, requestCameraView]);
+
   const handleSelectSignaturePlacement = useCallback(
     (placement: SignaturePlacement) => {
       setSigPlacement(placement);
@@ -160,9 +197,24 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
     [setSigPlacement, requestCameraView]
   );
 
+  const handleSelectDecorFocus = useCallback(
+    (focus: 'roof' | SignaturePlacement) => {
+      setDecorFocus(focus);
+      requestCameraView(focus === 'roof' ? 'roof' : SIGNATURE_PLACEMENT_LABELS[focus].cameraView);
+    },
+    [setDecorFocus, requestCameraView]
+  );
+
   const handleFocusActivePlacementCamera = useCallback(() => {
     const st = useStudioStore.getState();
     requestCameraView(SIGNATURE_PLACEMENT_LABELS[st.sig.placement].cameraView);
+  }, [requestCameraView]);
+
+  const handleFocusCurrentDecorCamera = useCallback(() => {
+    const st = useStudioStore.getState();
+    requestCameraView(
+      st.decorFocus === 'roof' ? 'roof' : SIGNATURE_PLACEMENT_LABELS[st.decorFocus].cameraView
+    );
   }, [requestCameraView]);
 
   const handleLiveSignatureChange = useCallback(
@@ -191,7 +243,10 @@ export function StudioWorkspace({ engineRef, onOpenExport, onModelLoaded }: Stud
           onFocusPaint={handleFocusPaint}
           onFocusPlacementCamera={handleFocusActivePlacementCamera}
           onSelectSignaturePlacement={handleSelectSignaturePlacement}
+          onFocusCurrentDecorCamera={handleFocusCurrentDecorCamera}
+          onSelectDecorFocus={handleSelectDecorFocus}
           onFocusSignature={handleFocusSignature}
+          onFocusDecor={handleFocusDecor}
           onLiveSignatureChange={handleLiveSignatureChange}
           onOpenExport={onOpenExport}
         />

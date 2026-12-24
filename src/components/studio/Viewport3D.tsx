@@ -1,6 +1,7 @@
 import { useState, type RefObject } from 'react';
 import {
   AlertTriangle,
+  Box,
   Car,
   Compass,
   Focus,
@@ -20,7 +21,7 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import { useStudioStore, hasLayerContent } from '../../store/useStudioStore';
+import { useStudioStore } from '../../store/useStudioStore';
 import { CAMERA_PRESET_OPTIONS, SIGNATURE_PLACEMENT_LABELS } from '../../domain/cameras';
 import { VEHICLE_CATALOG } from '../../domain/vehicles';
 import type { CameraPresetId, SignaturePlacement } from '../../domain/types';
@@ -30,6 +31,7 @@ const CAMERA_ICONS: Record<CameraPresetId, typeof Compass> = {
   front: Focus,
   side: MoveHorizontal,
   hood: PenTool,
+  roof: Box,
   rear34: Rotate3d,
   doorLeft: PanelLeft,
   doorRight: PanelRight,
@@ -58,6 +60,7 @@ export function Viewport3D({
 
   const model = useStudioStore((s) => s.model);
   const activeTab = useStudioStore((s) => s.activeTab);
+  const decorFocus = useStudioStore((s) => s.decorFocus);
   const sig = useStudioStore((s) => s.sig);
   const dragSignatureLock = useStudioStore((s) => s.dragSignatureLock);
   const showAlphaGrid = useStudioStore((s) => s.showAlphaGrid);
@@ -73,10 +76,18 @@ export function Viewport3D({
 
   const vehicleMeta = VEHICLE_CATALOG[model];
   const otherModel = model === 'V23' ? 'V27' : 'V23';
-  const hasAnySignature = Object.values(sig.zones || {}).some((l) => hasLayerContent(l));
-  const showDragHint = activeTab === 'sign' && hasAnySignature;
+  const hasAnySignature = Object.values(sig.zones || {}).some(
+    (l) => Boolean(l && ((l.mode === 'type' && l.text.trim()) || (l.mode === 'draw' && l.strokes.length > 0)))
+  );
+  const hasAnyStickers = Object.values(sig.zones || {}).some((l) => Boolean(l?.stickers?.length));
+  const hasAnyRoofProps = (sig.roofProps?.length || 0) > 0;
+  const showDragHint =
+    (activeTab === 'sign' && hasAnySignature) ||
+    (activeTab === 'decor' && (hasAnyStickers || hasAnyRoofProps));
+  const isRoofHint = activeTab === 'decor' && decorFocus === 'roof' && !draggingPlacement;
+  const dragTargetWord = isRoofHint ? 'phụ kiện 3D' : activeTab === 'decor' ? 'họa tiết' : 'chữ';
   const activeHintPlacement = draggingPlacement || sig.placement || 'hood';
-  const placementLabel = SIGNATURE_PLACEMENT_LABELS[activeHintPlacement].label;
+  const placementLabel = isRoofHint ? 'Nóc xe' : SIGNATURE_PLACEMENT_LABELS[activeHintPlacement].label;
 
   const handleConfirmReset = () => {
     resetCarToFactory();
@@ -248,8 +259,8 @@ export function Viewport3D({
                 {draggingSig
                   ? `Đang kéo vị trí trên ${placementLabel}...`
                   : dragSignatureLock
-                    ? `Kéo trên ${placementLabel} để di chuyển chữ`
-                    : `Chạm & kéo trực tiếp chữ trên ${placementLabel}`}
+                    ? `Kéo trên ${placementLabel} để di chuyển ${dragTargetWord}`
+                    : `Chạm & kéo trực tiếp ${dragTargetWord} trên ${placementLabel}`}
               </span>
             </div>
           )}

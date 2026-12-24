@@ -2,11 +2,15 @@ import { create } from 'zustand';
 import type {
   CameraPresetId,
   CarPaintConfig,
+  ChristmasRoofPropId,
+  ChristmasStickerId,
   CustomerProfile,
   CustomTab,
   FinishType,
   ModelId,
   PaintZone,
+  PlacedRoofProp,
+  PlacedSticker,
   SignatureFont,
   SignatureMode,
   SignaturePlacement,
@@ -16,6 +20,11 @@ import type {
   ToastKind,
 } from '../domain/types';
 import { createDefaultCarPaint, findColorNameByHex } from '../domain/paints';
+import {
+  CHRISTMAS_COMBO_PRESETS,
+  CHRISTMAS_ROOF_PROP_CATALOG,
+  CHRISTMAS_STICKER_CATALOG,
+} from '../domain/christmasStickers';
 
 const CUSTOMER_STORAGE_KEY = 'icaur_customer_profile_v2';
 
@@ -63,6 +72,7 @@ export function createEmptyZoneLayer(): SignatureZoneLayer {
     y: 0,
     scale: 1,
     rot: 0,
+    stickers: [],
   };
 }
 
@@ -70,7 +80,8 @@ export function hasLayerContent(layer: SignatureZoneLayer | undefined): boolean 
   if (!layer) return false;
   return (
     (layer.mode === 'type' && layer.text.trim().length > 0) ||
-    (layer.mode === 'draw' && layer.strokes.length > 0)
+    (layer.mode === 'draw' && layer.strokes.length > 0) ||
+    (Array.isArray(layer.stickers) && layer.stickers.length > 0)
   );
 }
 
@@ -85,18 +96,21 @@ export function createInitialSignatureState(): SignatureState {
       doorRight: createEmptyZoneLayer(),
       rear: createEmptyZoneLayer(),
     },
+    roofProps: [],
   };
 }
 
 function syncSignatureState(
   zones: Record<SignaturePlacement, SignatureZoneLayer>,
-  placement: SignaturePlacement
+  placement: SignaturePlacement,
+  roofProps: PlacedRoofProp[] = []
 ): SignatureState {
   const active = zones[placement] || createEmptyZoneLayer();
   return {
     placement,
     ...active,
     zones,
+    roofProps,
   };
 }
 
@@ -158,6 +172,33 @@ interface StudioStore {
   dragSignatureLock: boolean;
   setDragSignatureLock: (locked: boolean) => void;
 
+  // Christmas Decor Stickers, 3D Roof Props & 3D Snowfall
+  decorFocus: 'roof' | SignaturePlacement;
+  setDecorFocus: (focus: 'roof' | SignaturePlacement) => void;
+  selectedStickerId: string | null;
+  selectedRoofPropId: string | null;
+  snowEnabled: boolean;
+  addSticker: (stickerId: ChristmasStickerId) => void;
+  selectSticker: (id: string | null) => void;
+  updateSticker: (
+    id: string,
+    patch: Partial<Omit<PlacedSticker, 'id'>>,
+    targetPlacement?: SignaturePlacement
+  ) => void;
+  duplicateSticker: (id: string) => void;
+  removeSticker: (id: string) => void;
+  clearZoneStickers: (silent?: boolean) => void;
+  addRoofProp: (propId: ChristmasRoofPropId) => void;
+  selectRoofProp: (id: string | null) => void;
+  updateRoofProp: (id: string, patch: Partial<Omit<PlacedRoofProp, 'id'>>) => void;
+  duplicateRoofProp: (id: string) => void;
+  removeRoofProp: (id: string) => void;
+  clearRoofProps: (silent?: boolean) => void;
+  clearAllStickers: (silent?: boolean) => void;
+  applyChristmasCombo: (comboId: string) => void;
+  toggleSnow: () => void;
+  setSnowEnabled: (enabled: boolean) => void;
+
   setLoadingState: (loading: boolean, text?: string, progress?: number) => void;
   setModelBadge: (label: string, isFallback?: boolean) => void;
   setWebglContextLost: (lost: boolean) => void;
@@ -182,7 +223,7 @@ function updateZoneLayer(
     ...s.sig.zones,
     [target]: nextLayer,
   };
-  const nextSig = syncSignatureState(nextZones, s.sig.placement);
+  const nextSig = syncSignatureState(nextZones, s.sig.placement, s.sig.roofProps || []);
   return {
     sig: nextSig,
     sigsByModel: {
@@ -216,6 +257,10 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   },
   sig: createInitialSignatureState(),
   dragSignatureLock: false,
+  decorFocus: 'roof',
+  selectedStickerId: null,
+  selectedRoofPropId: null,
+  snowEnabled: false,
 
   loadingModel: true,
   loadingText: 'Đang khởi tạo Studio 3D CAD...',
@@ -230,11 +275,18 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   toast: null,
 
   setModel: (model) =>
-    set((s) => ({
-      model,
-      finish: s.finishesByModel[model],
-      sig: s.sigsByModel[model],
-    })),
+    set((s) => {
+      const nextSig = s.sigsByModel[model];
+      const activeStickers = nextSig.zones[nextSig.placement]?.stickers || [];
+      const activeRoof = nextSig.roofProps || [];
+      return {
+        model,
+        finish: s.finishesByModel[model],
+        sig: nextSig,
+        selectedStickerId: activeStickers.length > 0 ? activeStickers[activeStickers.length - 1].id : null,
+        selectedRoofPropId: activeRoof.length > 0 ? activeRoof[activeRoof.length - 1].id : null,
+      };
+    }),
 
   setActiveZone: (zone, switchTab = true) =>
     set((s) => ({
@@ -306,13 +358,42 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
             [placement]: { ...targetLayer, mode: s.sig.mode, color: s.sig.color },
           }
         : s.sig.zones;
-      const nextSig = syncSignatureState(nextZones, placement);
+      const nextSig = syncSignatureState(nextZones, placement, s.sig.roofProps || []);
+      const nextStickers = nextSig.zones[placement]?.stickers || [];
       return {
         sig: nextSig,
         sigsByModel: {
           ...s.sigsByModel,
           [s.model]: nextSig,
         },
+        selectedStickerId: nextStickers.length > 0 ? nextStickers[nextStickers.length - 1].id : null,
+      };
+    }),
+
+  setDecorFocus: (decorFocus) =>
+    set((s) => {
+      if (decorFocus === 'roof') {
+        const rp = s.sig.roofProps || [];
+        return {
+          decorFocus,
+          selectedRoofPropId:
+            s.selectedRoofPropId && rp.some((p) => p.id === s.selectedRoofPropId)
+              ? s.selectedRoofPropId
+              : rp.length > 0
+                ? rp[rp.length - 1].id
+                : null,
+        };
+      }
+      const nextSig = syncSignatureState(s.sig.zones, decorFocus, s.sig.roofProps || []);
+      const nextStickers = nextSig.zones[decorFocus]?.stickers || [];
+      return {
+        decorFocus,
+        sig: nextSig,
+        sigsByModel: {
+          ...s.sigsByModel,
+          [s.model]: nextSig,
+        },
+        selectedStickerId: nextStickers.length > 0 ? nextStickers[nextStickers.length - 1].id : null,
       };
     }),
 
@@ -364,20 +445,324 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
   },
 
   clearAllSignatureZones: (silent = false) => {
-    const fresh = createInitialSignatureState();
-    set((s) => ({
-      sig: fresh,
-      sigsByModel: {
-        ...s.sigsByModel,
-        [s.model]: fresh,
-      },
-    }));
+    set((s) => {
+      const nextZones: Record<SignaturePlacement, SignatureZoneLayer> = {
+        hood: { ...s.sig.zones.hood, strokes: [], text: '' },
+        doorLeft: { ...s.sig.zones.doorLeft, strokes: [], text: '' },
+        doorRight: { ...s.sig.zones.doorRight, strokes: [], text: '' },
+        rear: { ...s.sig.zones.rear, strokes: [], text: '' },
+      };
+      const nextSig = syncSignatureState(nextZones, s.sig.placement, s.sig.roofProps || []);
+      return {
+        sig: nextSig,
+        sigsByModel: {
+          ...s.sigsByModel,
+          [s.model]: nextSig,
+        },
+      };
+    });
     if (!silent) {
       get().notifyToast('Đã xóa toàn bộ chữ ký trên các vùng xe', 'info');
     }
   },
 
-  /** Chỉ khôi phục màu sơn, chất liệu & chữ ký của MẪU XE ĐANG CHỌN — giữ nguyên thiết kế của xe còn lại */
+  addSticker: (stickerId) => {
+    const s = get();
+    const target = s.sig.placement || 'hood';
+    const existing = s.sig.zones[target]?.stickers || [];
+    if (existing.length >= 10) {
+      s.notifyToast('Mỗi bề mặt hỗ trợ tối đa 10 họa tiết để giữ xe gọn đẹp.', 'info');
+      return;
+    }
+    const meta = CHRISTMAS_STICKER_CATALOG.find((item) => item.id === stickerId);
+    const offsets: Array<[number, number]> = [
+      [0, 0],
+      [-58, 22],
+      [58, 22],
+      [-58, -28],
+      [58, -28],
+      [0, 48],
+      [0, -48],
+      [-92, 0],
+      [92, 0],
+      [0, 12],
+    ];
+    const [ox, oy] = offsets[existing.length % offsets.length];
+    const newId = `stk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const nextSticker: PlacedSticker = {
+      id: newId,
+      stickerId,
+      tintColor: 'original',
+      x: ox,
+      y: oy,
+      scale: meta?.defaultScale ?? 1.0,
+      rot: 0,
+    };
+    set((st) => ({
+      ...updateZoneLayer(st, (prev) => ({
+        ...prev,
+        stickers: [...(prev.stickers || []), nextSticker],
+      })),
+      selectedStickerId: newId,
+    }));
+  },
+
+  selectSticker: (selectedStickerId) => set({ selectedStickerId }),
+
+  updateSticker: (id, patch, targetPlacement) =>
+    set((s) =>
+      updateZoneLayer(
+        s,
+        (prev) => ({
+          ...prev,
+          stickers: (prev.stickers || []).map((item) => (item.id === id ? { ...item, ...patch } : item)),
+        }),
+        targetPlacement
+      )
+    ),
+
+  duplicateSticker: (id) => {
+    const s = get();
+    const target = s.sig.placement || 'hood';
+    const existing = s.sig.zones[target]?.stickers || [];
+    if (existing.length >= 10) {
+      s.notifyToast('Đã đạt tối đa 10 họa tiết trên bề mặt này.', 'info');
+      return;
+    }
+    const src = existing.find((item) => item.id === id);
+    if (!src) return;
+    const newId = `stk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const clone: PlacedSticker = {
+      ...src,
+      id: newId,
+      x: Math.max(-160, Math.min(160, src.x + 28)),
+      y: Math.max(-150, Math.min(150, src.y - 18)),
+    };
+    set((st) => ({
+      ...updateZoneLayer(st, (prev) => ({
+        ...prev,
+        stickers: [...(prev.stickers || []), clone],
+      })),
+      selectedStickerId: newId,
+    }));
+  },
+
+  removeSticker: (id) =>
+    set((s) => {
+      const target = s.sig.placement || 'hood';
+      const remaining = (s.sig.zones[target]?.stickers || []).filter((item) => item.id !== id);
+      const nextSelected =
+        s.selectedStickerId === id
+          ? remaining.length > 0
+            ? remaining[remaining.length - 1].id
+            : null
+          : s.selectedStickerId;
+      return {
+        ...updateZoneLayer(s, (prev) => ({
+          ...prev,
+          stickers: (prev.stickers || []).filter((item) => item.id !== id),
+        })),
+        selectedStickerId: nextSelected,
+      };
+    }),
+
+  clearZoneStickers: (silent = false) => {
+    set((s) => ({
+      ...updateZoneLayer(s, (prev) => ({ ...prev, stickers: [] })),
+      selectedStickerId: null,
+    }));
+    if (!silent) {
+      get().notifyToast('Đã xóa họa tiết Giáng Sinh trên vùng đang chọn', 'info');
+    }
+  },
+
+  addRoofProp: (propId) => {
+    const s = get();
+    const existing = s.sig.roofProps || [];
+    const meta = CHRISTMAS_ROOF_PROP_CATALOG.find((m) => m.id === propId);
+
+    if (meta?.singleton) {
+      const found = existing.find((p) => p.propId === propId);
+      if (found) {
+        const nextList = existing.filter((p) => p.id !== found.id);
+        const nextSig = syncSignatureState(s.sig.zones, s.sig.placement, nextList);
+        set({
+          sig: nextSig,
+          sigsByModel: { ...s.sigsByModel, [s.model]: nextSig },
+          selectedRoofPropId: nextList.length > 0 ? nextList[nextList.length - 1].id : null,
+        });
+        s.notifyToast(`Đã gỡ ${meta.label} khỏi nóc xe`, 'info');
+        return;
+      }
+    }
+
+    if (existing.length >= 8) {
+      s.notifyToast('Nóc xe hỗ trợ tối đa 8 phụ kiện 3D cùng lúc để giữ xe cân đối.', 'info');
+      return;
+    }
+
+    const freeCount = existing.filter((p) => p.propId !== 'lights3d' && p.propId !== 'antlers3d').length;
+    const roofOffsets: Array<[number, number]> = [
+      [0, 0],
+      [-34, -14],
+      [34, -14],
+      [0, -48],
+      [0, 38],
+      [-36, 26],
+      [36, 26],
+      [0, -24],
+    ];
+    const [ox, oz] = meta?.singleton ? [0, propId === 'antlers3d' ? 18 : 0] : roofOffsets[freeCount % roofOffsets.length];
+    const newId = `rp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const nextProp: PlacedRoofProp = {
+      id: newId,
+      propId,
+      x: ox,
+      z: oz,
+      scale: meta?.defaultScale ?? 1.0,
+      rot: 0,
+    };
+    const nextList = [...existing, nextProp];
+    const nextSig = syncSignatureState(s.sig.zones, s.sig.placement, nextList);
+    set({
+      sig: nextSig,
+      sigsByModel: { ...s.sigsByModel, [s.model]: nextSig },
+      selectedRoofPropId: newId,
+    });
+  },
+
+  selectRoofProp: (selectedRoofPropId) => set({ selectedRoofPropId }),
+
+  updateRoofProp: (id, patch) =>
+    set((s) => {
+      const nextList = (s.sig.roofProps || []).map((p) => (p.id === id ? { ...p, ...patch } : p));
+      const nextSig = syncSignatureState(s.sig.zones, s.sig.placement, nextList);
+      return {
+        sig: nextSig,
+        sigsByModel: { ...s.sigsByModel, [s.model]: nextSig },
+      };
+    }),
+
+  duplicateRoofProp: (id) => {
+    const s = get();
+    const existing = s.sig.roofProps || [];
+    if (existing.length >= 8) {
+      s.notifyToast('Đã đạt tối đa 8 phụ kiện 3D trên nóc xe.', 'info');
+      return;
+    }
+    const src = existing.find((p) => p.id === id);
+    if (!src) return;
+    const newId = `rp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const clone: PlacedRoofProp = {
+      ...src,
+      id: newId,
+      x: Math.max(-100, Math.min(100, src.x + 26)),
+      z: Math.max(-100, Math.min(100, src.z - 18)),
+    };
+    const nextList = [...existing, clone];
+    const nextSig = syncSignatureState(s.sig.zones, s.sig.placement, nextList);
+    set({
+      sig: nextSig,
+      sigsByModel: { ...s.sigsByModel, [s.model]: nextSig },
+      selectedRoofPropId: newId,
+    });
+  },
+
+  removeRoofProp: (id) =>
+    set((s) => {
+      const nextList = (s.sig.roofProps || []).filter((p) => p.id !== id);
+      const nextSig = syncSignatureState(s.sig.zones, s.sig.placement, nextList);
+      return {
+        sig: nextSig,
+        sigsByModel: { ...s.sigsByModel, [s.model]: nextSig },
+        selectedRoofPropId:
+          s.selectedRoofPropId === id
+            ? nextList.length > 0
+              ? nextList[nextList.length - 1].id
+              : null
+            : s.selectedRoofPropId,
+      };
+    }),
+
+  clearRoofProps: (silent = false) => {
+    set((s) => {
+      const nextSig = syncSignatureState(s.sig.zones, s.sig.placement, []);
+      return {
+        sig: nextSig,
+        sigsByModel: { ...s.sigsByModel, [s.model]: nextSig },
+        selectedRoofPropId: null,
+      };
+    });
+    if (!silent) {
+      get().notifyToast('Đã gỡ toàn bộ phụ kiện 3D trên nóc xe', 'info');
+    }
+  },
+
+  clearAllStickers: (silent = false) => {
+    set((s) => {
+      const nextZones: Record<SignaturePlacement, SignatureZoneLayer> = {
+        hood: { ...s.sig.zones.hood, stickers: [] },
+        doorLeft: { ...s.sig.zones.doorLeft, stickers: [] },
+        doorRight: { ...s.sig.zones.doorRight, stickers: [] },
+        rear: { ...s.sig.zones.rear, stickers: [] },
+      };
+      const nextSig = syncSignatureState(nextZones, s.sig.placement, []);
+      return {
+        sig: nextSig,
+        sigsByModel: {
+          ...s.sigsByModel,
+          [s.model]: nextSig,
+        },
+        selectedStickerId: null,
+        selectedRoofPropId: null,
+      };
+    });
+    if (!silent) {
+      get().notifyToast('Đã xóa toàn bộ trang trí Giáng Sinh trên nóc & thân xe', 'info');
+    }
+  },
+
+  applyChristmasCombo: (comboId) => {
+    const combo = CHRISTMAS_COMBO_PRESETS.find((c) => c.id === comboId);
+    if (!combo) return;
+    const stamp = Date.now().toString(36);
+    set((s) => {
+      const makePlaced = (zone: SignaturePlacement): PlacedSticker[] => {
+        const list = combo.zones[zone] || [];
+        return list.map((item, idx) => ({
+          ...item,
+          id: `stk_${stamp}_${zone}_${idx}`,
+        }));
+      };
+      const nextRoofProps: PlacedRoofProp[] = (combo.roofProps || []).map((item, idx) => ({
+        ...item,
+        id: `rp_${stamp}_${idx}`,
+      }));
+      const nextZones: Record<SignaturePlacement, SignatureZoneLayer> = {
+        hood: { ...s.sig.zones.hood, stickers: makePlaced('hood') },
+        doorLeft: { ...s.sig.zones.doorLeft, stickers: makePlaced('doorLeft') },
+        doorRight: { ...s.sig.zones.doorRight, stickers: makePlaced('doorRight') },
+        rear: { ...s.sig.zones.rear, stickers: makePlaced('rear') },
+      };
+      const nextSig = syncSignatureState(nextZones, s.sig.placement, nextRoofProps);
+      const activeList = nextZones[s.sig.placement]?.stickers || [];
+      return {
+        sig: nextSig,
+        sigsByModel: {
+          ...s.sigsByModel,
+          [s.model]: nextSig,
+        },
+        selectedStickerId: activeList.length > 0 ? activeList[0].id : null,
+        selectedRoofPropId: nextRoofProps.length > 0 ? nextRoofProps[nextRoofProps.length - 1].id : null,
+      };
+    });
+    get().notifyToast(`Đã áp dụng ${combo.label} cho nóc 3D & toàn thân xe!`, 'success');
+  },
+
+  toggleSnow: () => set((s) => ({ snowEnabled: !s.snowEnabled })),
+  setSnowEnabled: (snowEnabled) => set({ snowEnabled }),
+
+  /** Chỉ khôi phục màu sơn, chất liệu, chữ ký & decor của MẪU XE ĐANG CHỌN — giữ nguyên thiết kế của xe còn lại */
   resetCarToFactory: () => {
     const s = get();
     const currentModel = s.model;
@@ -398,6 +783,8 @@ export const useStudioStore = create<StudioStore>((set, get) => ({
         [currentModel]: freshSig,
       },
       dragSignatureLock: false,
+      selectedStickerId: null,
+      selectedRoofPropId: null,
     });
     get().requestCameraView('front34');
     get().notifyToast(`Đã khôi phục mặc định cho iCAUR ${currentModel}!`, 'info');

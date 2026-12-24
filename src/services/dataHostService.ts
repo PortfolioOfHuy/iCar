@@ -119,16 +119,28 @@ const PLACEMENT_TEXT: Record<SignatureState['placement'], string> = {
 
 export function formatSignatureSummary(sig: SignatureState): string {
   const parts: string[] = [];
+  const roofCnt = sig.roofProps?.length || 0;
+  if (roofCnt > 0) {
+    parts.push(`Nóc 3D: ${roofCnt} phụ kiện Noel`);
+  }
   const zones = sig.zones;
   if (zones) {
     (['hood', 'doorLeft', 'doorRight', 'rear'] as Array<SignatureState['placement']>).forEach((key) => {
       const layer = zones[key];
       if (!layer) return;
       const zName = PLACEMENT_TEXT[key];
+      const pieces: string[] = [];
       if (layer.mode === 'type' && layer.text.trim()) {
-        parts.push(`${zName}: "${layer.text.trim()}"`);
+        pieces.push(`"${layer.text.trim()}"`);
       } else if (layer.mode === 'draw' && layer.strokes.length > 0) {
-        parts.push(`${zName}: Ký tay (${layer.strokes.length} nét)`);
+        pieces.push(`Ký tay (${layer.strokes.length} nét)`);
+      }
+      const stickerCnt = layer.stickers?.length || 0;
+      if (stickerCnt > 0) {
+        pieces.push(`${stickerCnt} decor Noel`);
+      }
+      if (pieces.length > 0) {
+        parts.push(`${zName}: ${pieces.join(' + ')}`);
       }
     });
   }

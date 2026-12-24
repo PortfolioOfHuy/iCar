@@ -75,7 +75,12 @@ export function StudioPage() {
         ...(decoded.sig.rot !== undefined ? { rot: decoded.sig.rot } : {}),
       };
       const nextZones = { ...curState.sig.zones, [targetPlacement]: mergedLayer };
-      const nextSig = { placement: targetPlacement, ...mergedLayer, zones: nextZones };
+      const nextSig = {
+        placement: targetPlacement,
+        ...mergedLayer,
+        zones: nextZones,
+        roofProps: curState.sig.roofProps || [],
+      };
       useStudioStore.setState({
         sig: nextSig,
         sigsByModel: { ...curState.sigsByModel, [decoded.model]: nextSig },

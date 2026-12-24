@@ -1,12 +1,46 @@
 export type ModelId = 'V23' | 'V27';
 export type PaintZone = 'hood' | 'doors' | 'body';
 export type FinishType = 'metallic' | 'satin' | 'matte';
-export type CameraPresetId = 'front34' | 'front' | 'side' | 'hood' | 'rear34' | 'doorLeft' | 'doorRight' | 'rear';
+export type CameraPresetId =
+  | 'front34'
+  | 'front'
+  | 'side'
+  | 'hood'
+  | 'rear34'
+  | 'doorLeft'
+  | 'doorRight'
+  | 'rear'
+  | 'roof';
 export type SignaturePlacement = 'hood' | 'doorLeft' | 'doorRight' | 'rear';
 export type SignatureMode = 'draw' | 'type';
 export type SignatureFont = 'Great Vibes' | 'Alex Brush' | 'Allura';
-export type CustomTab = 'paint' | 'sign';
+export type CustomTab = 'paint' | 'sign' | 'decor';
 export type ToastKind = 'success' | 'info' | 'warning' | 'error';
+
+export type ChristmasStickerId =
+  | 'tree'
+  | 'snowflake'
+  | 'santa_hat'
+  | 'reindeer'
+  | 'gift'
+  | 'wreath'
+  | 'bell'
+  | 'candy_cane'
+  | 'snowman'
+  | 'star'
+  | 'holly'
+  | 'merry_badge';
+
+export interface PlacedSticker {
+  id: string;
+  stickerId: ChristmasStickerId;
+  /** 'original' giữ nguyên màu sắc lễ hội đa sắc; mã hex (#FFFFFF, #C49F70...) chuyển sang tem đơn sắc */
+  tintColor: 'original' | string;
+  x: number;
+  y: number;
+  scale: number;
+  rot: number;
+}
 
 export interface PaintSelection {
   hex: string;
@@ -41,11 +75,32 @@ export interface SignatureZoneLayer {
   y: number;
   scale: number;
   rot: number;
+  stickers: PlacedSticker[];
+}
+
+export type ChristmasRoofPropId =
+  | 'tree3d'
+  | 'gifts3d'
+  | 'antlers3d'
+  | 'santa_hat3d'
+  | 'snowman3d'
+  | 'wreath3d'
+  | 'lights3d';
+
+export interface PlacedRoofProp {
+  id: string;
+  propId: ChristmasRoofPropId;
+  /** Offset trên mặt phẳng nóc xe: x (-100..100 Trái/Phải), z (-100..100 Sau/Trước) */
+  x: number;
+  z: number;
+  scale: number;
+  rot: number;
 }
 
 export interface SignatureState extends SignatureZoneLayer {
   placement: SignaturePlacement;
   zones: Record<SignaturePlacement, SignatureZoneLayer>;
+  roofProps: PlacedRoofProp[];
 }
 
 export interface CameraPose {

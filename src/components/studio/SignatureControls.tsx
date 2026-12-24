@@ -13,7 +13,7 @@ import {
   Type,
   Undo2,
 } from 'lucide-react';
-import { hasLayerContent, useStudioStore } from '../../store/useStudioStore';
+import { useStudioStore } from '../../store/useStudioStore';
 import { SIGNATURE_QUICK_COLORS } from '../../domain/paints';
 import { SIGNATURE_PLACEMENT_LABELS } from '../../domain/cameras';
 import type { SignatureFont, SignaturePlacement, SignatureState, SignatureStroke } from '../../domain/types';
@@ -155,11 +155,13 @@ export function SignatureControls({
     setSigStrokes(strokesRef.current.map((s) => ({ ...s, points: [...s.points] })));
   };
 
+  const hasOwnSig = (layer?: { mode: string; text: string; strokes: unknown[] }) =>
+    Boolean(layer && ((layer.mode === 'type' && layer.text.trim().length > 0) || (layer.mode === 'draw' && layer.strokes.length > 0)));
   const previewText = sig.text.trim() || 'iCAUR';
   const useLightPad = isDarkInkHex(sig.color);
   const currentPlacementLabel = SIGNATURE_PLACEMENT_LABELS[sig.placement || 'hood'].label;
-  const hasContent = hasLayerContent(sig);
-  const activeZonesCount = PLACEMENT_ITEMS.filter(({ id }) => hasLayerContent(sig.zones?.[id])).length;
+  const hasContent = hasOwnSig(sig);
+  const activeZonesCount = PLACEMENT_ITEMS.filter(({ id }) => hasOwnSig(sig.zones?.[id])).length;
 
   return (
     <div id="paneSign" className="px-3.5 sm:px-7 lg:px-8 py-4 sm:py-6 space-y-5">
@@ -187,7 +189,7 @@ export function SignatureControls({
         <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
           {PLACEMENT_ITEMS.map(({ id, label, Icon }) => {
             const active = (sig.placement || 'hood') === id;
-            const zoneFilled = hasLayerContent(sig.zones?.[id]);
+            const zoneFilled = hasOwnSig(sig.zones?.[id]);
             return (
               <button
                 key={id}

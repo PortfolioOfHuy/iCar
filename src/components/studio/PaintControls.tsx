@@ -1,4 +1,4 @@
-import { ArrowRight, Car, Check, DoorClosed, Layers, PaintBucket, PenTool, Pipette, Shield } from 'lucide-react';
+import { Car, Check, DoorClosed, Layers, PaintBucket, PenTool, Pipette, Shield, TreePine } from 'lucide-react';
 import { useStudioStore } from '../../store/useStudioStore';
 import { FINISH_PRESETS, ICAUR_PAINT_PALETTE, PAINT_ZONE_LABELS } from '../../domain/paints';
 import type { FinishType, PaintZone } from '../../domain/types';
@@ -6,6 +6,7 @@ import type { FinishType, PaintZone } from '../../domain/types';
 interface PaintControlsProps {
   onSelectZone: (zone: PaintZone, moveCamera: boolean) => void;
   onFocusSignature: () => void;
+  onFocusDecor: () => void;
 }
 
 const LIGHT_HEXES = new Set(['#e6e7e8', '#b8bec4', '#c8ab7e']);
@@ -16,7 +17,7 @@ const ZONE_ICONS: Record<PaintZone, typeof Shield> = {
   body: Car,
 };
 
-export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsProps) {
+export function PaintControls({ onSelectZone, onFocusSignature, onFocusDecor }: PaintControlsProps) {
   const activeZone = useStudioStore((s) => s.activeZone);
   const finish = useStudioStore((s) => s.finish);
   const carPaint = useStudioStore((s) => s.cars[s.model]);
@@ -173,18 +174,24 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
         </div>
       </div>
 
-      {/* Direct link to Hood Drawing */}
-      <div className="pt-4 border-t border-[#e4d6cd]/15">
+      {/* Quick Shortcuts to Signature & Christmas Decor */}
+      <div className="pt-4 border-t border-[#e4d6cd]/15 grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={onFocusSignature}
-          className="w-full py-3 sm:py-3.5 px-3.5 sm:px-4 rounded-lg bg-[#1a1411] hover:bg-[#231815] border border-[#e4d6cd]/20 hover:border-[#c49f70]/55 text-[#e4d6cd] hover:text-white text-[12.5px] sm:text-[13.5px] font-medium flex items-center justify-between gap-2 transition-colors text-left"
+          className="py-3 px-2.5 sm:px-3.5 rounded-lg bg-[#1a1411] hover:bg-[#231815] border border-[#e4d6cd]/20 hover:border-[#c49f70]/55 text-[#e4d6cd] hover:text-white text-[12px] sm:text-[13px] font-medium flex items-center justify-center gap-1.5 sm:gap-2 transition-colors min-w-0"
         >
-          <span className="inline-flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <PenTool className="w-4 h-4 text-[#c49f70] shrink-0" strokeWidth={1.8} />
-            <span className="truncate">Vẽ họa tiết hoặc ký tên lên xe 3D</span>
-          </span>
-          <ArrowRight className="w-4 h-4 text-[#c49f70] shrink-0" strokeWidth={1.8} />
+          <PenTool className="w-4 h-4 text-[#c49f70] shrink-0" strokeWidth={1.8} />
+          <span className="truncate">Vẽ &amp; Ký tên</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onFocusDecor}
+          className="py-3 px-2.5 sm:px-3.5 rounded-lg bg-[#c49f70]/12 hover:bg-[#c49f70]/22 border border-[#c49f70]/50 text-[#c49f70] hover:text-white text-[12px] sm:text-[13px] font-semibold flex items-center justify-center gap-1.5 sm:gap-2 transition-colors min-w-0"
+        >
+          <TreePine className="w-4 h-4 shrink-0" strokeWidth={1.85} />
+          <span className="truncate">Decor Giáng sinh</span>
         </button>
       </div>
     </div>

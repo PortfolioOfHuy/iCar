@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PaintZone, SignaturePlacement, SignatureState, SignatureZoneLayer } from '../domain/types';
+import { drawChristmasSticker } from '../domain/christmasStickers';
 
 export const ALL_SIGNATURE_PLACEMENTS: SignaturePlacement[] = ['hood', 'doorLeft', 'doorRight', 'rear'];
 
@@ -365,6 +366,10 @@ export interface CanvasBounds {
   maxY: number;
 }
 
+interface StickerHitBound extends CanvasBounds {
+  id: string;
+}
+
 interface ZoneTextureSlot {
   material: THREE.MeshPhysicalMaterial;
   liveCanvas: HTMLCanvasElement | null;
@@ -375,6 +380,7 @@ interface ZoneTextureSlot {
   hiResTexture: THREE.CanvasTexture | null;
   aspect: number;
   lastBounds: CanvasBounds | null;
+  stickerBounds: StickerHitBound[];
   lastLayerRef: SignatureZoneLayer | null;
   pendingRaf: number | null;
   hiResTimer: number | null;
@@ -385,7 +391,8 @@ function layerHasContent(layer: SignatureZoneLayer | null | undefined): boolean 
   if (!layer) return false;
   return (
     (layer.mode === 'type' && layer.text.trim().length > 0) ||
-    (layer.mode === 'draw' && layer.strokes.length > 0)
+    (layer.mode === 'draw' && layer.strokes.length > 0) ||
+    (Array.isArray(layer.stickers) && layer.stickers.length > 0)
   );
 }
 
@@ -430,6 +437,7 @@ export class HoodSignatureTextureController {
       hiResTexture: null,
       aspect: placement === 'hood' ? 1.0 : placement === 'rear' ? 1.9 : 2.9,
       lastBounds: null,
+      stickerBounds: [],
       lastLayerRef: null,
       pendingRaf: null,
       hiResTimer: null,
@@ -478,6 +486,24 @@ export class HoodSignatureTextureController {
       py >= slot.lastBounds.minY - padY &&
       py <= slot.lastBounds.maxY + padY
     );
+  }
+
+  /** Tìm họa tiết Giáng Sinh nằm trên cùng tại tọa độ UV khi khách chạm/kéo trực tiếp lên xe 3D */
+  pickStickerAtUv(placement: SignaturePlacement, u: number, v: number, padRatio = 0.045): string | null {
+    const slot = this.slots[placement];
+    if (slot.stickerBounds.length === 0) return null;
+    const spec = getPlacementFrameSpec(placement, slot.aspect);
+    const px = u * spec.texW;
+    const py = v * spec.texH;
+    const padX = spec.texW * padRatio;
+    const padY = spec.texH * padRatio;
+    for (let i = slot.stickerBounds.length - 1; i >= 0; i--) {
+      const b = slot.stickerBounds[i];
+      if (px >= b.minX - padX && px <= b.maxX + padX && py >= b.minY - padY && py <= b.maxY + padY) {
+        return b.id;
+      }
+    }
+    return null;
   }
 
   private ensureSlotCanvases(placement: SignaturePlacement, isHiRes: boolean): {
@@ -549,8 +575,12 @@ export class HoodSignatureTextureController {
 
     const hasDrawn = layer.mode === 'draw' && layer.strokes.length > 0;
     const hasTyped = layer.mode === 'type' && layer.text.trim().length > 0;
-    if (!hasDrawn && !hasTyped) {
+    const stickers = Array.isArray(layer.stickers) ? layer.stickers : [];
+    const hasStickers = stickers.length > 0;
+
+    if (!hasDrawn && !hasTyped && !hasStickers) {
       slot.lastBounds = null;
+      slot.stickerBounds = [];
       return;
     }
 
@@ -572,6 +602,44 @@ export class HoodSignatureTextureController {
 
     const frameCenterX = spec.frameX + spec.frameW / 2;
     const frameCenterY = spec.frameY + spec.frameH / 2;
+
+    // 1. Vẽ toàn bộ họa tiết trang trí Giáng Sinh (nằm gọn trong khung bề mặt, bù tỉ lệ trục X để không bị dẹt!)
+    const nextStickerBounds: StickerHitBound[] = [];
+    if (hasStickers) {
+      const baseDiameter = placement === 'hood' ? 460 : placement === 'rear' ? 420 : 410;
+      for (const st of stickers) {
+        const sx = frameCenterX + st.x * spec.offsetScaleX;
+        const sy = frameCenterY - st.y * spec.offsetScaleY;
+        const size = baseDiameter * Math.max(0.3, Math.min(2.0, st.scale));
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        if (spec.xStretchComp !== 1.0) {
+          ctx.scale(1 / spec.xStretchComp, 1);
+        }
+        ctx.rotate((st.rot * Math.PI) / 180);
+        drawChristmasSticker(ctx, st.stickerId, size, st.tintColor || 'original');
+        ctx.restore();
+
+        const halfW = size / (2 * spec.xStretchComp);
+        const halfH = size / 2;
+        nextStickerBounds.push({
+          id: st.id,
+          minX: sx - halfW,
+          maxX: sx + halfW,
+          minY: sy - halfH,
+          maxY: sy + halfH,
+        });
+      }
+    }
+    slot.stickerBounds = nextStickerBounds;
+
+    if (!hasDrawn && !hasTyped) {
+      slot.lastBounds = null;
+      ctx.restore();
+      return;
+    }
+
     const cx = frameCenterX + layer.x * spec.offsetScaleX;
     const cy = frameCenterY - layer.y * spec.offsetScaleY;
     ctx.translate(cx, cy);
@@ -745,6 +813,7 @@ export class HoodSignatureTextureController {
 
     if (!layerHasContent(layer)) {
       slot.lastBounds = null;
+      slot.stickerBounds = [];
       if (slot.liveCtx && slot.liveCanvas) {
         slot.liveCtx.clearRect(0, 0, slot.liveCanvas.width, slot.liveCanvas.height);
         if (slot.liveTexture) slot.liveTexture.needsUpdate = true;
@@ -785,6 +854,7 @@ export class HoodSignatureTextureController {
 
     if (!layerHasContent(layer)) {
       slot.lastBounds = null;
+      slot.stickerBounds = [];
       return;
     }
 
