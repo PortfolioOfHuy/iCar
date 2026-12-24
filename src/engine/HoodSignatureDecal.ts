@@ -215,11 +215,26 @@ export class HoodSignatureTextureController {
         ctx.stroke();
       }
     } else if (hasTyped) {
+      const label = s.text.trim();
       ctx.fillStyle = s.color;
       ctx.font = `240px "${s.fontFamily}", cursive`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(s.text.trim(), 0, 0);
+
+      const extraStroke = Math.max(0, (s.width - 2) * 1.8);
+      if (extraStroke > 0.2) {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = extraStroke;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.miterLimit = 2;
+        ctx.strokeText(label, 0, 0);
+        // Disable shadow on inner fill pass so the outer stroke casts one clean shadow
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+      }
+      ctx.fillText(label, 0, 0);
     }
 
     ctx.restore();

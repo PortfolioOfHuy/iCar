@@ -239,11 +239,13 @@ export function SignatureControls({
           <div className="grid grid-cols-3 gap-2">
             {FONT_OPTIONS.map((f) => {
               const active = sig.fontFamily === f.name;
+              const previewStroke = sig.width > 2 ? `${((sig.width - 2) * 0.08).toFixed(2)}px currentColor` : undefined;
               return (
                 <button
                   key={f.name}
                   type="button"
                   onClick={() => setSigFont(f.name)}
+                  style={previewStroke ? { WebkitTextStroke: previewStroke } : undefined}
                   className={`h-[44px] px-2 rounded-md border truncate transition-colors ${f.className} ${
                     active
                       ? 'border-[#111111] bg-[#111111] text-white'
@@ -301,38 +303,39 @@ export function SignatureControls({
           </div>
         </div>
 
-        {sig.mode === 'draw' && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="font-semibold text-[#111111]">Cỡ nét vẽ</span>
-              <div className="flex items-center gap-1">
-                {BRUSH_PRESETS.map((bp) => (
-                  <button
-                    key={bp.label}
-                    type="button"
-                    onClick={() => setSigWidth(bp.value)}
-                    className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
-                      sig.width === bp.value
-                        ? 'bg-[#111111] text-white border-[#111111]'
-                        : 'bg-white text-[#555555] border-[#e0e0e0] hover:border-[#999999]'
-                    }`}
-                  >
-                    {bp.label}
-                  </button>
-                ))}
-                <span className="text-[11px] text-[#666666] tabular-nums ml-1.5">{sig.width}px</span>
-              </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="font-semibold text-[#111111]">
+              {sig.mode === 'draw' ? 'Nét bút vẽ' : 'Nét bút chữ'}
+            </span>
+            <div className="flex items-center gap-1">
+              {BRUSH_PRESETS.map((bp) => (
+                <button
+                  key={bp.label}
+                  type="button"
+                  onClick={() => setSigWidth(bp.value)}
+                  className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                    sig.width === bp.value
+                      ? 'bg-[#111111] text-white border-[#111111]'
+                      : 'bg-white text-[#555555] border-[#e0e0e0] hover:border-[#999999]'
+                  }`}
+                >
+                  {bp.label}
+                </button>
+              ))}
+              <span className="text-[11px] text-[#666666] tabular-nums ml-1.5">{sig.width}px</span>
             </div>
-            <input
-              type="range"
-              min={2}
-              max={12}
-              value={sig.width}
-              onChange={(e) => setSigWidth(Number(e.target.value))}
-              className="w-full"
-            />
           </div>
-        )}
+          <input
+            type="range"
+            min={2}
+            max={12}
+            value={sig.width}
+            onChange={(e) => setSigWidth(Number(e.target.value))}
+            aria-label={sig.mode === 'draw' ? 'Nét bút vẽ' : 'Nét bút chữ'}
+            className="w-full"
+          />
+        </div>
       </div>
 
       {/* Transform Controls */}

@@ -86,6 +86,7 @@ export function buildFallbackDesignHashParams(input: EncodedDesignInput): URLSea
     p.set('st', s.text.trim().slice(0, 26));
     p.set('sf', s.fontFamily);
     p.set('sc', s.color.replace('#', ''));
+    p.set('sw', String(s.width));
     p.set('sx', String(s.x));
     p.set('sy', String(s.y));
     p.set('ss', String(Math.round(s.scale * 100)));
@@ -150,6 +151,8 @@ export function decodeDesignFromParams(params: URLSearchParams): DecodedDesignPa
   } else if (params.get('st')) {
     sig.mode = 'type';
     sig.text = params.get('st') || '';
+    const sw = Number.parseInt(params.get('sw') || '', 10);
+    if (Number.isFinite(sw) && sw >= 2 && sw <= 12) sig.width = sw;
     const sf = params.get('sf');
     if (sf === 'Great Vibes' || sf === 'Alex Brush' || sf === 'Allura') {
       sig.fontFamily = sf as SignatureFont;
