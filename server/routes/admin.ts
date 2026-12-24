@@ -22,6 +22,15 @@ const loginRateLimiter = createRateLimiter({
   message: 'Bạn đã thử đăng nhập sai quá nhiều lần. Vui lòng chờ 15 phút rồi thử lại.',
 });
 
+// 3-second stats cache so multiple Admin screens polling simultaneously never hammer PostgreSQL
+let cachedStatsPayload: Record<string, unknown> | null = null;
+let cachedStatsExpiresAt = 0;
+
+export function invalidateAdminStatsCache(): void {
+  cachedStatsPayload = null;
+  cachedStatsExpiresAt = 0;
+}
+
 // ============================================================================
 // 1. POST /api/admin/login — Xác thực Admin trực tiếp qua PostgreSQL (scrypt)
 // ============================================================================
@@ -114,6 +123,11 @@ adminRouter.post('/logout', (req: AuthenticatedRequest, res) => {
 // ============================================================================
 adminRouter.get('/stats', requireAdminAuth, async (_req, res) => {
   try {
+    if (cachedStatsPayload && cachedStatsExpiresAt > Date.now()) {
+      res.json(cachedStatsPayload);
+      return;
+    }
+
     const tz = serverConfig.appTimezone;
 
     const [visitAggRes, hourlyRes, leadAggRes, exportAggRes, leadsListRes, exportsListRes] =
@@ -126,24 +140,30 @@ adminRouter.get('/stats', requireAdminAuth, async (_req, res) => {
           tablet_count: number;
           desktop_count: number;
         }>(
-          `SELECT
+          `WITH bounds AS (
+             SELECT (date_trunc('day', NOW() AT TIME ZONE $1) AT TIME ZONE $1) AS today_start
+           )
+           SELECT
              COUNT(*)::int AS total_visits,
-             COUNT(*) FILTER (
-               WHERE (created_at AT TIME ZONE $1)::date = (NOW() AT TIME ZONE $1)::date
-             )::int AS today_visits,
-             COUNT(DISTINCT visitor_id)::int AS unique_visitors,
-             COUNT(*) FILTER (WHERE device_type = 'mobile')::int AS mobile_count,
-             COUNT(*) FILTER (WHERE device_type = 'tablet')::int AS tablet_count,
-             COUNT(*) FILTER (WHERE device_type NOT IN ('mobile', 'tablet'))::int AS desktop_count
-           FROM site_visits`,
+             COUNT(*) FILTER (WHERE v.created_at >= b.today_start)::int AS today_visits,
+             COUNT(DISTINCT v.visitor_id)::int AS unique_visitors,
+             COUNT(*) FILTER (WHERE v.device_type = 'mobile')::int AS mobile_count,
+             COUNT(*) FILTER (WHERE v.device_type = 'tablet')::int AS tablet_count,
+             COUNT(*) FILTER (WHERE v.device_type NOT IN ('mobile', 'tablet'))::int AS desktop_count
+           FROM site_visits v
+           CROSS JOIN bounds b`,
           [tz]
         ),
         query<{ hr: number; cnt: number }>(
-          `SELECT
-             EXTRACT(HOUR FROM (created_at AT TIME ZONE $1))::int AS hr,
+          `WITH bounds AS (
+             SELECT (date_trunc('day', NOW() AT TIME ZONE $1) AT TIME ZONE $1) AS today_start
+           )
+           SELECT
+             EXTRACT(HOUR FROM (v.created_at AT TIME ZONE $1))::int AS hr,
              COUNT(*)::int AS cnt
-           FROM site_visits
-           WHERE (created_at AT TIME ZONE $1)::date = (NOW() AT TIME ZONE $1)::date
+           FROM site_visits v
+           CROSS JOIN bounds b
+           WHERE v.created_at >= b.today_start
            GROUP BY hr
            ORDER BY hr ASC`,
           [tz]
@@ -155,15 +175,17 @@ adminRouter.get('/stats', requireAdminAuth, async (_req, res) => {
           v27_leads: number;
           sum_downloads: number;
         }>(
-          `SELECT
+          `WITH bounds AS (
+             SELECT (date_trunc('day', NOW() AT TIME ZONE $1) AT TIME ZONE $1) AS today_start
+           )
+           SELECT
              COUNT(*)::int AS total_leads,
-             COUNT(*) FILTER (
-               WHERE (created_at AT TIME ZONE $1)::date = (NOW() AT TIME ZONE $1)::date
-             )::int AS today_leads,
-             COUNT(*) FILTER (WHERE selected_model = 'V23')::int AS v23_leads,
-             COUNT(*) FILTER (WHERE selected_model = 'V27')::int AS v27_leads,
-             COALESCE(SUM(download_count), 0)::int AS sum_downloads
-           FROM customer_leads`,
+             COUNT(*) FILTER (WHERE l.created_at >= b.today_start)::int AS today_leads,
+             COUNT(*) FILTER (WHERE l.selected_model = 'V23')::int AS v23_leads,
+             COUNT(*) FILTER (WHERE l.selected_model = 'V27')::int AS v27_leads,
+             COALESCE(SUM(l.download_count), 0)::int AS sum_downloads
+           FROM customer_leads l
+           CROSS JOIN bounds b`,
           [tz]
         ),
         query<{ total_exports: number }>('SELECT COUNT(*)::int AS total_exports FROM custom_exports'),
@@ -187,7 +209,7 @@ adminRouter.get('/stats', requireAdminAuth, async (_req, res) => {
                   download_count, created_at, updated_at
            FROM customer_leads
            ORDER BY created_at DESC
-           LIMIT 500`
+           LIMIT 2000`
         ),
         query<{
           id: string;
@@ -270,9 +292,7 @@ adminRouter.get('/stats', requireAdminAuth, async (_req, res) => {
       createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
     }));
 
-    res.json({
-      mode: 'postgres',
-      imageHostMode: 'vps',
+    const payload = {
       totalVisits: vAgg.total_visits,
       todayVisits: vAgg.today_visits,
       uniqueVisitors: vAgg.unique_visitors,
@@ -291,7 +311,12 @@ adminRouter.get('/stats', requireAdminAuth, async (_req, res) => {
       hourlyVisits,
       leads,
       recentExports,
-    });
+    };
+
+    cachedStatsPayload = payload;
+    cachedStatsExpiresAt = Date.now() + 3000;
+
+    res.json(payload);
   } catch (err) {
     const status = (err as { statusCode?: number })?.statusCode || 500;
     const message = err instanceof Error ? err.message : 'Không thể truy vấn thống kê từ PostgreSQL.';
@@ -319,6 +344,7 @@ adminRouter.delete('/leads/:id', requireAdminAuth, async (req, res) => {
       return;
     }
 
+    invalidateAdminStatsCache();
     res.json({ ok: true, id });
   } catch (err) {
     const status = (err as { statusCode?: number })?.statusCode || 500;

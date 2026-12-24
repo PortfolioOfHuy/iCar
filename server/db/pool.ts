@@ -27,6 +27,10 @@ function createPoolIfConfigured(): Pool | null {
     max: serverConfig.dbPoolMax,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+    statement_timeout: 8_000,
+    query_timeout: 8_000,
     ssl: serverConfig.dbSsl ? { rejectUnauthorized: false } : undefined,
   });
 

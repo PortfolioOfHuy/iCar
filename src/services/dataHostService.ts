@@ -1,4 +1,3 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type {
   AdminStatsSummary,
   CarPaintConfig,
@@ -18,30 +17,10 @@ export class AdminUnauthorizedError extends Error {
   }
 }
 
-const ENV = {
-  apiBaseUrl: ((import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || '').replace(/\/$/, ''),
-  supabaseUrl: (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '',
-  supabaseAnonKey: (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '',
-  supabaseBucket: (import.meta.env.VITE_SUPABASE_BUCKET as string | undefined)?.trim() || 'car-exports',
-  cloudinaryCloud: (import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string | undefined)?.trim() || '',
-  cloudinaryPreset: (import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string | undefined)?.trim() || '',
-  imgbbKey: (import.meta.env.VITE_IMGBB_API_KEY as string | undefined)?.trim() || '',
-};
-
-let supabaseClient: SupabaseClient | null = null;
-
-function getSupabase(): SupabaseClient | null {
-  if (!ENV.supabaseUrl || !ENV.supabaseAnonKey) return null;
-  if (!supabaseClient) {
-    supabaseClient = createClient(ENV.supabaseUrl, ENV.supabaseAnonKey, {
-      auth: { persistSession: false },
-    });
-  }
-  return supabaseClient;
-}
+const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || '').replace(/\/$/, '');
 
 function apiUrl(path: string): string {
-  return `${ENV.apiBaseUrl}${path}`;
+  return `${API_BASE}${path}`;
 }
 
 // ============================================================================
@@ -182,7 +161,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 // ============================================================================
-// 1. Track Page Visit (PostgreSQL VPS Backend — Fire-and-Forget, Non-Blocking)
+// 1. Track Page Visit (Fire-and-Forget, Non-Blocking)
 // ============================================================================
 export async function trackPageVisit(pagePath = '/'): Promise<void> {
   try {
@@ -201,160 +180,71 @@ export async function trackPageVisit(pagePath = '/'): Promise<void> {
     createdAt: new Date().toISOString(),
   };
 
-  // Primary: VPS PostgreSQL Backend API
   try {
-    const res = await fetch(apiUrl('/api/visits'), {
+    await fetch(apiUrl('/api/visits'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(record),
       keepalive: true,
     });
-    if (res.ok) return;
   } catch {
-    // fall through if optional Supabase configured
-  }
-
-  const sb = getSupabase();
-  if (sb) {
-    try {
-      await sb.from('site_visits').insert({
-        session_id: record.sessionId,
-        visitor_id: record.visitorId,
-        page_path: record.pagePath,
-        device_type: record.deviceType,
-        user_agent: navigator.userAgent.slice(0, 240),
-      });
-    } catch {
-      // ignore non-blocking telemetry failure
-    }
+    // ignore non-blocking telemetry failure
   }
 }
 
 // ============================================================================
-// 2. Upload Exported Transparent PNG to Host (VPS Disk Primary + Optional Cloud)
+// 2. Upload Exported Transparent PNG for QR Download
 // ============================================================================
 export interface UploadImageResult {
   hostedUrl: string | null;
-  provider: 'vps' | 'supabase' | 'cloudinary' | 'imgbb' | 'local';
   fileName: string;
-  errorMessage?: string;
 }
 
 export async function uploadExportedPngToHost(blob: Blob, modelCode: ModelId): Promise<UploadImageResult> {
   const stamp = `${Date.now().toString(36)}-${randomToken(5)}`;
   const fileName = `iCAUR-${modelCode}-3D-Custom-${stamp}.png`;
-  const UPLOAD_TIMEOUT_MS = 18000;
+  const UPLOAD_TIMEOUT_MS = 25000;
 
-  // Optional external override: Cloudinary (only if explicitly configured)
-  if (ENV.cloudinaryCloud && ENV.cloudinaryPreset) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const form = new FormData();
+      form.append('model', modelCode);
       form.append('file', blob, fileName);
-      form.append('upload_preset', ENV.cloudinaryPreset);
-      form.append('folder', 'icaur-studio-3d');
+
       const res = await withTimeout(
-        fetch(`https://api.cloudinary.com/v1_1/${ENV.cloudinaryCloud}/image/upload`, {
+        fetch(apiUrl(`/api/upload?model=${encodeURIComponent(modelCode)}`), {
           method: 'POST',
           body: form,
         }),
         UPLOAD_TIMEOUT_MS
       );
+
       if (res.ok) {
-        const data = (await res.json()) as { secure_url?: string };
-        if (data.secure_url) {
-          return { hostedUrl: data.secure_url, provider: 'cloudinary', fileName };
+        const data = (await res.json()) as { url?: string; fileName?: string };
+        if (data.url) {
+          return {
+            hostedUrl: data.url,
+            fileName: data.fileName || fileName,
+          };
         }
       }
+      if (res.status >= 400 && res.status < 500 && res.status !== 429) break;
     } catch (err) {
-      console.warn('[upload] Cloudinary failed:', err);
+      if (attempt === 1) console.warn('[upload] Image upload failed:', err);
     }
-  }
-
-  // Optional external override: ImgBB
-  if (ENV.imgbbKey) {
-    try {
-      const form = new FormData();
-      form.append('image', blob, fileName);
-      const res = await withTimeout(
-        fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(ENV.imgbbKey)}`, {
-          method: 'POST',
-          body: form,
-        }),
-        UPLOAD_TIMEOUT_MS
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { data?: { url?: string } };
-        if (data.data?.url) {
-          return { hostedUrl: data.data.url, provider: 'imgbb', fileName };
-        }
-      }
-    } catch (err) {
-      console.warn('[upload] ImgBB failed:', err);
-    }
-  }
-
-  // Primary: VPS Backend Disk Storage (saves PNG & returns current domain URL for QR!)
-  try {
-    const form = new FormData();
-    form.append('model', modelCode);
-    form.append('file', blob, fileName);
-
-    const res = await withTimeout(
-      fetch(apiUrl(`/api/upload?model=${encodeURIComponent(modelCode)}`), {
-        method: 'POST',
-        body: form,
-      }),
-      UPLOAD_TIMEOUT_MS
-    );
-
-    if (res.ok) {
-      const data = (await res.json()) as { url?: string; fileName?: string };
-      if (data.url) {
-        return {
-          hostedUrl: data.url,
-          provider: 'vps',
-          fileName: data.fileName || fileName,
-        };
-      }
-    }
-  } catch (err) {
-    console.warn('[upload] VPS upload failed:', err);
-  }
-
-  // Optional secondary: Supabase Storage Bucket
-  const sb = getSupabase();
-  if (sb) {
-    try {
-      const path = `${modelCode.toLowerCase()}/${fileName}`;
-      const { error } = await withTimeout(
-        sb.storage.from(ENV.supabaseBucket).upload(path, blob, {
-          contentType: 'image/png',
-          cacheControl: '31536000',
-          upsert: false,
-        }),
-        UPLOAD_TIMEOUT_MS
-      );
-      if (!error) {
-        const { data } = sb.storage.from(ENV.supabaseBucket).getPublicUrl(path);
-        if (data?.publicUrl) {
-          return { hostedUrl: data.publicUrl, provider: 'supabase', fileName };
-        }
-      }
-    } catch (err) {
-      console.warn('[upload] Supabase Storage error:', err);
+    if (attempt === 0) {
+      await new Promise((r) => window.setTimeout(r, 800));
     }
   }
 
   return {
     hostedUrl: null,
-    provider: 'local',
     fileName,
-    errorMessage: 'Không thể tải ảnh lên máy chủ lúc này — dùng liên kết QR khôi phục trực tiếp.',
   };
 }
 
 // ============================================================================
-// 3. Save Customer Lead + Export Record into PostgreSQL
+// 3. Save Customer Lead + Export Record
 // ============================================================================
 export interface SubmitLeadAndExportInput {
   profile: CustomerProfile;
@@ -369,79 +259,60 @@ export interface SubmitLeadAndExportInput {
 
 export async function saveLeadAndExportRecord(
   input: SubmitLeadAndExportInput
-): Promise<{ leadId: string; savedToCloud: boolean }> {
+): Promise<{ leadId: string; saved: boolean }> {
   const sessionId = getSessionId();
   const signatureText = formatSignatureSummary(input.sig);
 
-  // Primary: VPS PostgreSQL Backend
-  try {
-    const res = await fetch(apiUrl('/api/leads'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        leadId: input.profile.leadId,
-        sessionId,
-        fullName: input.profile.fullName.trim(),
-        phone: input.profile.phone.trim(),
-        email: input.profile.email.trim(),
-        selectedModel: input.model,
-        paintConfig: input.paint,
-        finish: input.finish,
-        signatureText,
-        imageUrl: input.hostedUrl || '',
-        fileName: input.fileName,
-        fileSizeBytes: input.blob.size,
-      }),
-    });
+  const payload = JSON.stringify({
+    leadId: input.profile.leadId,
+    sessionId,
+    fullName: input.profile.fullName.trim(),
+    phone: input.profile.phone.trim(),
+    email: input.profile.email.trim(),
+    selectedModel: input.model,
+    paintConfig: input.paint,
+    finish: input.finish,
+    signatureText,
+    imageUrl: input.hostedUrl || '',
+    fileName: input.fileName,
+    fileSizeBytes: input.blob.size,
+  });
 
-    if (res.ok) {
-      const data = (await res.json()) as { id?: string };
-      return {
-        leadId: data.id || input.profile.leadId || `lead_${randomToken(8)}`,
-        savedToCloud: true,
-      };
-    }
-  } catch (err) {
-    console.warn('[saveLead] VPS PostgreSQL API error:', err);
-  }
-
-  // Optional fallback if Supabase explicitly configured
-  const sb = getSupabase();
-  if (sb) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const { data: inserted, error } = await sb
-        .from('customer_leads')
-        .insert({
-          session_id: sessionId,
-          full_name: input.profile.fullName.trim(),
-          phone: input.profile.phone.trim(),
-          email: input.profile.email.trim(),
-          selected_model: input.model,
-          paint_config: input.paint,
-          finish: input.finish,
-          signature_text: signatureText,
-          latest_image_url: input.hostedUrl || '',
-          download_count: 1,
-        })
-        .select('id')
-        .single();
+      const res = await withTimeout(
+        fetch(apiUrl('/api/leads'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        }),
+        15000
+      );
 
-      if (!error && inserted) {
-        return { leadId: (inserted as { id: string }).id, savedToCloud: true };
+      if (res.ok) {
+        const data = (await res.json()) as { id?: string };
+        return {
+          leadId: data.id || input.profile.leadId || `lead_${randomToken(8)}`,
+          saved: true,
+        };
       }
-    } catch {
-      // ignore
+      if (res.status >= 400 && res.status < 500 && res.status !== 429) break;
+    } catch (err) {
+      if (attempt === 1) console.warn('[saveLead] API error:', err);
+    }
+    if (attempt === 0) {
+      await new Promise((r) => window.setTimeout(r, 800));
     }
   }
 
   return {
     leadId: input.profile.leadId || `lead_${Date.now().toString(36)}_${randomToken(6)}`,
-    savedToCloud: false,
+    saved: false,
   };
 }
 
 // ============================================================================
-// 4. Fetch Admin Analytics & Leads Dashboard (Authenticated PostgreSQL API)
+// 4. Fetch Admin Analytics & Leads Dashboard
 // ============================================================================
 export async function fetchAdminAnalytics(): Promise<AdminStatsSummary> {
   const res = await fetch(apiUrl('/api/admin/stats'), {
@@ -464,8 +335,6 @@ export async function fetchAdminAnalytics(): Promise<AdminStatsSummary> {
   const recentExports: ExportRecord[] = Array.isArray(data.recentExports) ? data.recentExports : [];
 
   return {
-    mode: data.mode || 'postgres',
-    imageHostMode: data.imageHostMode || 'vps',
     totalVisits: data.totalVisits || 0,
     todayVisits: data.todayVisits || 0,
     uniqueVisitors: data.uniqueVisitors || 0,

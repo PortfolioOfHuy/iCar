@@ -18,7 +18,7 @@ export const serverConfig = {
   nodeEnv: process.env.NODE_ENV || 'development',
   databaseUrl: (process.env.DATABASE_URL || '').trim(),
   dbSsl: process.env.PGSSL === 'true' || process.env.DATABASE_SSL === 'true',
-  dbPoolMax: Math.max(5, Math.min(100, Number(process.env.PG_POOL_MAX || 30))),
+  dbPoolMax: Math.max(5, Math.min(80, Number(process.env.PG_POOL_MAX || 20))),
   adminUsername: (process.env.ADMIN_USERNAME || '').trim(),
   adminPassword: process.env.ADMIN_PASSWORD || '',
   sessionSecret: ephemeralSecret,

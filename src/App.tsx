@@ -39,10 +39,23 @@ function detectRoute(): {
   return { route: 'studio' };
 }
 
-function FullscreenLoader({ label = 'Đang khởi tạo iCAUR Studio 3D...' }: { label?: string }) {
+function FullscreenLoader({
+  label = 'Đang khởi tạo iCAUR Studio 3D...',
+  light = false,
+}: {
+  label?: string;
+  light?: boolean;
+}) {
   return (
-    <div className="min-h-screen bg-[#0a0807] flex flex-col items-center justify-center gap-3 text-xs text-[#e4d6cd]/75">
-      <Loader2 className="w-8 h-8 text-[#c49f70] animate-spin" strokeWidth={2.2} />
+    <div
+      className={`min-h-screen flex flex-col items-center justify-center gap-3 text-xs ${
+        light ? 'bg-[#F4F6FA] text-[#475569]' : 'bg-[#0a0807] text-[#e4d6cd]/75'
+      }`}
+    >
+      <Loader2
+        className={`w-8 h-8 animate-spin ${light ? 'text-[#2563EB]' : 'text-[#c49f70]'}`}
+        strokeWidth={2.2}
+      />
       <span>{label}</span>
     </div>
   );
@@ -97,9 +110,9 @@ export function App() {
   if (routeInfo.route === 'admin') {
     return (
       <ErrorBoundary fallbackTitle="Lỗi trang quản trị Admin">
-        <Suspense fallback={<FullscreenLoader label="Đang tải trang quản trị..." />}>
+        <Suspense fallback={<FullscreenLoader light label="Đang tải trang quản trị..." />}>
           {checkingAdmin ? (
-            <FullscreenLoader label="Đang kiểm tra phiên đăng nhập Admin..." />
+            <FullscreenLoader light label="Đang kiểm tra phiên đăng nhập..." />
           ) : adminUser ? (
             <AdminDashboard
               adminUsername={adminUser.username}

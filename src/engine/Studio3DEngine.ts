@@ -529,16 +529,26 @@ export class Studio3DEngine {
   private scheduleAlternatePrefetch(currentModel: ModelId): void {
     if (this.prefetchedAlternate || this.disposed) return;
     this.prefetchedAlternate = true;
-    const alt: ModelId = currentModel === 'V23' ? 'V27' : 'V23';
-    const run = () => {
-      if (this.disposed || this.loadedGroups[alt]) return;
-      void fetchModelBufferWithCache(alt);
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(run, { timeout: 3000 });
-    } else {
-      globalThis.setTimeout(run, 1800);
+
+    // Không tự tải ngầm xe còn lại khi mạng chậm / tiết kiệm dữ liệu (tránh nghẽn Wi-Fi sự kiện 200+ khách)
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '3g') {
+      return;
     }
+
+    const alt: ModelId = currentModel === 'V23' ? 'V27' : 'V23';
+    globalThis.setTimeout(() => {
+      if (this.disposed || this.loadedGroups[alt]) return;
+      const run = () => {
+        if (this.disposed || this.loadedGroups[alt]) return;
+        void fetchModelBufferWithCache(alt);
+      };
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(run, { timeout: 4000 });
+      } else {
+        run();
+      }
+    }, 8000);
   }
 
   async loadModel(
@@ -782,34 +792,37 @@ export class Studio3DEngine {
     const prevPixelRatio = this.renderer.getPixelRatio();
     const prevAspect = this.camera.aspect;
 
-    const exportW = Math.max(1920, Math.round(prevSize.x * prevPixelRatio));
-    const exportH = Math.max(1080, Math.round(exportW * (9 / 16)));
-    const finalW = Math.min(2560, exportW);
-    const finalH = Math.max(1080, Math.round(finalW * (exportH / exportW)));
+    // Chuẩn Full HD sắc nét (1920 × 1080) — giảm ~45% dung lượng upload trên Wi-Fi đông người mà vẫn đảm bảo >= 1920x1080
+    const finalW = 1920;
+    const finalH = 1080;
 
-    this.scene.background = null;
-    this.renderer.setClearColor(0x000000, 0);
-    this.renderer.setPixelRatio(1);
-    this.renderer.setSize(finalW, finalH, false);
-    this.camera.aspect = finalW / finalH;
-    this.camera.updateProjectionMatrix();
-    this.renderer.render(this.scene, this.camera);
+    let blob: Blob;
+    try {
+      this.scene.background = null;
+      this.renderer.setClearColor(0x000000, 0);
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(finalW, finalH, false);
+      this.camera.aspect = finalW / finalH;
+      this.camera.updateProjectionMatrix();
+      this.renderer.render(this.scene, this.camera);
 
-    const srcCanvas = this.renderer.domElement;
-    const dataUrl = srcCanvas.toDataURL('image/png');
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      srcCanvas.toBlob((b) => {
-        if (b) resolve(b);
-        else reject(new Error('Không thể kết xuất tệp PNG'));
-      }, 'image/png');
-    });
+      const srcCanvas = this.renderer.domElement;
+      // Chỉ mã hóa PNG 1 lần duy nhất bất đồng bộ (tránh nhân đôi CPU & RAM như toDataURL + toBlob)
+      blob = await new Promise<Blob>((resolve, reject) => {
+        srcCanvas.toBlob((b) => {
+          if (b) resolve(b);
+          else reject(new Error('Không thể kết xuất tệp PNG'));
+        }, 'image/png');
+      });
+    } finally {
+      this.renderer.setPixelRatio(prevPixelRatio);
+      this.renderer.setSize(prevSize.x, prevSize.y, false);
+      this.camera.aspect = prevAspect;
+      this.camera.updateProjectionMatrix();
+      this.renderer.render(this.scene, this.camera);
+    }
 
-    this.renderer.setPixelRatio(prevPixelRatio);
-    this.renderer.setSize(prevSize.x, prevSize.y, false);
-    this.camera.aspect = prevAspect;
-    this.camera.updateProjectionMatrix();
-    this.renderer.render(this.scene, this.camera);
-
+    const dataUrl = URL.createObjectURL(blob);
     return { dataUrl, blob };
   }
 

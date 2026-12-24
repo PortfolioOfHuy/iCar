@@ -22,7 +22,18 @@ app.use(
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   })
 );
-app.use(compression());
+app.use(
+  compression({
+    threshold: 1024,
+    filter(req, res) {
+      // Tuyệt đối không nén lại file nhị phân đã nén sẵn (.glb, .png, .webp, .woff2) để tránh tốn CPU Node.js
+      if (/\.(glb|png|jpe?g|webp|woff2?|ico)$/i.test(req.path)) {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  })
+);
 app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
 
@@ -114,6 +125,11 @@ async function bootstrap() {
     console.log(` -> Static:  ${fs.existsSync(distIndexHtml) ? 'dist/ READY' : 'dist/ chưa build (chạy npm run build)'}`);
     console.log('====================================================================');
   });
+
+  // Đồng bộ Keep-Alive với Nginx (65s) để triệt tiêu lỗi 502 Bad Gateway khi >200 kết nối đồng thời
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
+  server.requestTimeout = 30_000;
 
   const shutdown = (signal: string) => {
     console.log(`\n[Server] Nhận tín hiệu ${signal}, đang đóng kết nối an toàn...`);

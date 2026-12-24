@@ -63,6 +63,7 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
   const [qrTargetUrl, setQrTargetUrl] = useState<string>('');
   const [hasCompletedFlow, setHasCompletedFlow] = useState(false);
   const requestSeqRef = useRef(0);
+  const submittingRef = useRef(false);
 
   const generateQrForUrl = useCallback(
     async (resolvedHostedUrl: string | null, resolvedFileName: string) => {
@@ -171,21 +172,27 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
 
   const handleSubmitLead = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current || uploading) return;
     const validation = validateCustomerForm({ fullName, phone, email });
     setErrors(validation);
     if (Object.keys(validation).length > 0) return;
 
-    const profile: CustomerProfile = {
-      leadId:
-        customerProfile &&
-        customerProfile.phone.replace(/\s/g, '') === phone.replace(/\s/g, '')
-          ? customerProfile.leadId
-          : undefined,
-      fullName: fullName.trim(),
-      phone: phone.trim(),
-      email: email.trim(),
-    };
-    await runUploadAndSave(profile);
+    submittingRef.current = true;
+    try {
+      const profile: CustomerProfile = {
+        leadId:
+          customerProfile &&
+          customerProfile.phone.replace(/\s/g, '') === phone.replace(/\s/g, '')
+            ? customerProfile.leadId
+            : undefined,
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+      };
+      await runUploadAndSave(profile);
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   const handleSwitchNewGuest = () => {
@@ -307,7 +314,7 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                 <div className="space-y-1">
                   <h4 className="text-base font-semibold text-white">Thông tin nhận ảnh bản thiết kế</h4>
                   <p className="text-[13px] text-[#e4d6cd]/80 leading-relaxed">
-                    Hoàn tất 3 thông tin bên dưới để tải ảnh PNG lên Host và mở mã QR lưu ảnh về điện thoại.
+                    Hoàn tất 3 thông tin bên dưới để lưu ảnh PNG chất lượng cao và mở mã QR tải về điện thoại.
                   </p>
                 </div>
 
@@ -407,7 +414,7 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                   {uploading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
-                      <span>Đang tải ảnh lên Host...</span>
+                      <span>Đang tạo ảnh &amp; mã QR...</span>
                     </>
                   ) : (
                     <>
@@ -437,7 +444,7 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                       ) : (
                         <div className="flex flex-col items-center gap-2 text-[#231815] text-center px-3">
                           <Loader2 className="w-6 h-6 text-[#f37021] animate-spin" strokeWidth={2} />
-                          <span className="text-[11.5px] font-medium">Đang upload ảnh lên Host...</span>
+                          <span className="text-[11.5px] font-medium">Đang chuẩn bị ảnh &amp; mã QR...</span>
                         </div>
                       )}
                     </div>
@@ -476,7 +483,7 @@ export function ExportShareModal({ open, snapshot, onClose }: ExportShareModalPr
                         href={hostedUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title="Mở ảnh gốc trên Host"
+                        title="Mở ảnh gốc"
                         className="h-[38px] w-[38px] shrink-0 rounded-lg bg-[#120f0e] hover:bg-[#c49f70] hover:text-[#231815] border border-[#c49f70]/45 text-[#c49f70] flex items-center justify-center transition-colors"
                       >
                         <ExternalLink className="w-4 h-4" strokeWidth={1.8} />

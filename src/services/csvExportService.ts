@@ -23,9 +23,9 @@ export function exportLeadsToCsv(leads: CustomerLeadRecord[]): void {
     'Màu Cửa Xe',
     'Màu Thân Xe',
     'Chất liệu sơn',
-    'Chữ ký Nắp Capo',
+    'Chữ ký & Họa tiết',
     'Số lần tải',
-    'Link ảnh trên Host',
+    'Link ảnh bản Custom',
   ];
 
   const rows = leads.map((l, idx) => [
@@ -41,7 +41,7 @@ export function exportLeadsToCsv(leads: CustomerLeadRecord[]): void {
     l.finish.toUpperCase(),
     l.signatureText || 'Không có',
     l.downloadCount,
-    l.latestImageUrl && l.latestImageUrl.startsWith('http') ? l.latestImageUrl : 'Local Preview',
+    l.latestImageUrl && l.latestImageUrl.startsWith('http') ? l.latestImageUrl : '',
   ]);
 
   const csvContent =

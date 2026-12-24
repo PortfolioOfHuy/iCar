@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { Router, type Request } from 'express';
@@ -7,6 +6,7 @@ import multer from 'multer';
 import { serverConfig } from '../config.js';
 import { query, withTransaction } from '../db/pool.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
+import { invalidateAdminStatsCache } from './admin.js';
 
 export const publicRouter = Router();
 
@@ -15,12 +15,24 @@ const VN_PHONE_REGEX = /^(\+84|84|0)[0-9]{8,10}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-// Generous limit so 200+ guests behind one venue Wi-Fi IP never get throttled
-const publicWriteLimiter = createRateLimiter({
+// Separate per-endpoint rate limiters with generous venue Wi-Fi NAT headroom (200–500+ guests on 1 shared IP)
+const visitLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 2000,
+  message: 'Lưu lượng truy cập đang rất cao, vui lòng thử lại sau giây lát.',
+});
+const uploadLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   maxRequests: 600,
-  message: 'Hệ thống đang tiếp nhận quá nhiều yêu cầu, vui lòng thử lại sau vài giây.',
+  message: 'Hệ thống đang xử lý nhiều ảnh cùng lúc, vui lòng thử lại sau vài giây.',
 });
+const leadLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 1500,
+  message: 'Hệ thống đang tiếp nhận nhiều đăng ký cùng lúc, vui lòng thử lại sau vài giây.',
+});
+
+const ensuredDirs = new Set<string>();
 
 function hashClientIp(ip: string | undefined): string {
   const raw = (ip || 'unknown').trim();
@@ -70,8 +82,17 @@ async function isValidPngFile(filePath: string): Promise<boolean> {
 const uploadStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     const dir = path.join(serverConfig.uploadDir, 'exports', getYearMonthFolder());
-    fs.mkdirSync(dir, { recursive: true });
-    cb(null, dir);
+    if (ensuredDirs.has(dir)) {
+      cb(null, dir);
+      return;
+    }
+    fsp
+      .mkdir(dir, { recursive: true })
+      .then(() => {
+        ensuredDirs.add(dir);
+        cb(null, dir);
+      })
+      .catch((err) => cb(err as Error, dir));
   },
   filename: (req, file, cb) => {
     const rawModel =
@@ -109,7 +130,7 @@ const uploadMiddleware = multer({
 // ============================================================================
 // 1. POST /api/visits — Ghi nhận lượt truy cập vào PostgreSQL
 // ============================================================================
-publicRouter.post('/visits', publicWriteLimiter, async (req, res) => {
+publicRouter.post('/visits', visitLimiter, async (req, res) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const sessionId = String(body.sessionId || '').trim().slice(0, 80);
@@ -142,7 +163,7 @@ publicRouter.post('/visits', publicWriteLimiter, async (req, res) => {
 // ============================================================================
 // 2. POST /api/upload — Upload ảnh PNG nền trong suốt lên VPS để tạo QR tải về
 // ============================================================================
-publicRouter.post('/upload', publicWriteLimiter, (req, res) => {
+publicRouter.post('/upload', uploadLimiter, (req, res) => {
   uploadMiddleware.single('file')(req, res, async (multerErr) => {
     if (multerErr) {
       const msg =
@@ -188,7 +209,7 @@ publicRouter.post('/upload', publicWriteLimiter, (req, res) => {
 // ============================================================================
 // 3. POST /api/leads — Lưu thông tin khách hàng & lịch sử xuất ảnh vào PostgreSQL
 // ============================================================================
-publicRouter.post('/leads', publicWriteLimiter, async (req, res) => {
+publicRouter.post('/leads', leadLimiter, async (req, res) => {
   try {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const rawLeadId = typeof body.leadId === 'string' ? body.leadId.trim() : '';
@@ -300,6 +321,7 @@ publicRouter.post('/leads', publicWriteLimiter, async (req, res) => {
       return leadId;
     });
 
+    invalidateAdminStatsCache();
     res.status(201).json({ ok: true, id: savedLeadId });
   } catch (err) {
     const status = (err as { statusCode?: number })?.statusCode || 500;

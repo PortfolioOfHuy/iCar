@@ -13,7 +13,7 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('node_modules/three') || id.includes('node_modules\\three')) return 'vendor-three';
-          if (id.includes('qrcode') || id.includes('peerjs')) return 'vendor-share';
+          if (id.includes('qrcode')) return 'vendor-share';
           if (id.includes('lucide-react')) return 'vendor-icons';
           if (id.includes('react-dom') || id.includes('react/') || id.includes('react\\') || id.includes('zustand')) {
             return 'vendor-react';

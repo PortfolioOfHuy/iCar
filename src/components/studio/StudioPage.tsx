@@ -18,6 +18,15 @@ export function StudioPage() {
   const [qrRestoredBanner, setQrRestoredBanner] = useState(false);
   const engineRef = useRef<Studio3DEngine | null>(null);
   const pendingQrPoseRef = useRef<CameraPose | null>(null);
+  const prevSnapshotUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (prevSnapshotUrlRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(prevSnapshotUrlRef.current);
+      }
+    };
+  }, []);
 
   const model = useStudioStore((s) => s.model);
   const setModel = useStudioStore((s) => s.setModel);
@@ -113,6 +122,9 @@ export function StudioPage() {
         st.sig
       );
       triggerDownloadFromDataUrl(dataUrl, `iCAUR-${st.model}-3D-Custom.png`);
+      if (dataUrl.startsWith('blob:')) {
+        window.setTimeout(() => URL.revokeObjectURL(dataUrl), 4000);
+      }
       notifyToast(`Đã tải xuống iCAUR-${st.model}-3D-Custom.png`, 'success');
       setQrRestoredBanner(false);
     } catch {
@@ -140,6 +152,10 @@ export function StudioPage() {
         minute: '2-digit',
         second: '2-digit',
       });
+      if (prevSnapshotUrlRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(prevSnapshotUrlRef.current);
+      }
+      prevSnapshotUrlRef.current = dataUrl;
       setSnapshot({
         dataUrl,
         blob,
