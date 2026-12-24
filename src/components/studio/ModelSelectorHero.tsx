@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { ArrowUpRight, Check } from 'lucide-react';
+import { useStudioStore } from '../../store/useStudioStore';
+import { VEHICLE_CATALOG } from '../../domain/vehicles';
+import type { ModelId } from '../../domain/types';
+
+interface ModelSelectorHeroProps {
+  onSelectModel: (model: ModelId, shouldScroll: boolean) => void;
+}
+
+function EditorialVehicleCard({
+  modelId,
+  active,
+  onSelect,
+}: {
+  modelId: ModelId;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const meta = VEHICLE_CATALOG[modelId];
+  const [heroBroken, setHeroBroken] = useState(false);
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`text-left rounded-lg overflow-hidden flex flex-col bg-white border transition-colors group w-full ${
+        active ? 'border-[#111111]' : 'border-[#e7e7e7] hover:border-[#aaaaaa]'
+      }`}
+    >
+      <div className="relative aspect-[16/9] w-full bg-[#f4f4f5] overflow-hidden">
+        {!heroBroken ? (
+          <img
+            src={meta.heroImageUrl}
+            alt={`iCAUR ${modelId}`}
+            loading="lazy"
+            decoding="async"
+            onError={() => setHeroBroken(true)}
+            className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.02]"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-[#f4f4f5] p-6">
+            <span className="text-2xl font-semibold text-[#111111]">iCAUR {modelId}</span>
+            <span className="text-xs text-[#666666] mt-1">{meta.trim}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="p-5 sm:p-6 flex flex-col gap-5 flex-1 justify-between">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h3 className="text-lg font-semibold text-[#111111]">
+                iCAUR {modelId} {meta.trim}
+              </h3>
+              {active && (
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#111111] text-white inline-flex items-center gap-1">
+                  <Check className="w-3 h-3" strokeWidth={2.4} />
+                  <span>Đang chọn</span>
+                </span>
+              )}
+            </div>
+            <p className="text-[13px] text-[#666666] mt-1">{meta.subtitle}</p>
+          </div>
+          <ArrowUpRight
+            className="w-5 h-5 text-[#555555] group-hover:text-[#111111] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            strokeWidth={1.7}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-[#efefef]">
+          {meta.stats.map((st) => (
+            <div key={st.label}>
+              <span className="text-base font-semibold text-[#111111] tabular-nums">
+                {st.value}
+                <span className="text-[#777777] text-xs font-normal ml-0.5">{st.unit}</span>
+              </span>
+              <span className="block text-[11px] text-[#777777] mt-0.5">{st.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </button>
+  );
+}
+
+export function ModelSelectorHero({ onSelectModel }: ModelSelectorHeroProps) {
+  const model = useStudioStore((s) => s.model);
+
+  return (
+    <section id="chon-xe" className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-[1320px] mx-auto">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold text-[#111111] tracking-tight">
+            Hai dòng xe tùy biến tại Studio
+          </h2>
+          <p className="text-[13.5px] text-[#666666] mt-1">
+            Chọn mẫu xe để chuyển đổi trực tiếp trên sân khấu 3D phía trên.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <EditorialVehicleCard
+          modelId="V23"
+          active={model === 'V23'}
+          onSelect={() => onSelectModel('V23', true)}
+        />
+        <EditorialVehicleCard
+          modelId="V27"
+          active={model === 'V27'}
+          onSelect={() => onSelectModel('V27', true)}
+        />
+      </div>
+    </section>
+  );
+}
