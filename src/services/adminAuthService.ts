@@ -1,64 +1,105 @@
-const ADMIN_SESSION_KEY = 'icaur_admin_auth_session_v2';
+const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || '').replace(/\/$/, '');
 
-function getConfiguredCredentials(): { username: string; password: string; isDefault: boolean } {
-  const envUser = (import.meta.env.VITE_ADMIN_USERNAME as string | undefined)?.trim();
-  const envPass = (import.meta.env.VITE_ADMIN_PASSWORD as string | undefined)?.trim();
-
-  const username = envUser || 'admin';
-  const password = envPass || 'icaur2026';
-  const isDefault = !envUser || !envPass;
-  return { username, password, isDefault };
+export interface AdminUserInfo {
+  id: string;
+  username: string;
+  role: string;
 }
 
-export function isUsingDefaultAdminCredentials(): boolean {
-  return getConfiguredCredentials().isDefault;
-}
+let cachedUser: AdminUserInfo | null = null;
 
-export function loginAdmin(username: string, password: string): boolean {
-  const cfg = getConfiguredCredentials();
-  if (username.trim() === cfg.username && password === cfg.password) {
-    try {
-      sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({ user: cfg.username, at: Date.now() }));
-    } catch {
-      // ignore
-    }
-    return true;
-  }
-  return false;
-}
-
-export function isAdminAuthenticated(): boolean {
+export async function loginAdmin(
+  username: string,
+  password: string
+): Promise<{ ok: boolean; user?: AdminUserInfo; error?: string }> {
   try {
-    const raw = sessionStorage.getItem(ADMIN_SESSION_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { user?: string; at?: number };
-    if (!parsed.user || !parsed.at) return false;
-    // Expire after 12 hours
-    if (Date.now() - parsed.at > 12 * 60 * 60 * 1000) {
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-      return false;
+    const res = await fetch(`${API_BASE}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ username: username.trim(), password }),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      user?: AdminUserInfo;
+      error?: string;
+    };
+
+    if (!res.ok || !data.ok || !data.user) {
+      cachedUser = null;
+      return {
+        ok: false,
+        error: data.error || 'Tên đăng nhập hoặc mật khẩu không đúng.',
+      };
     }
-    return true;
+
+    cachedUser = data.user;
+    return { ok: true, user: data.user };
   } catch {
-    return false;
+    return {
+      ok: false,
+      error: 'Không kết nối được tới Backend API. Vui lòng kiểm tra server đã khởi động chưa.',
+    };
+  }
+}
+
+export async function checkAdminSession(): Promise<{
+  authenticated: boolean;
+  user: AdminUserInfo | null;
+  serverError?: string;
+}> {
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/me`, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+
+    if (res.status === 401) {
+      cachedUser = null;
+      return { authenticated: false, user: null };
+    }
+
+    const data = (await res.json().catch(() => ({}))) as {
+      authenticated?: boolean;
+      user?: AdminUserInfo;
+      error?: string;
+    };
+
+    if (!res.ok || !data.authenticated || !data.user) {
+      cachedUser = null;
+      return {
+        authenticated: false,
+        user: null,
+        serverError: data.error,
+      };
+    }
+
+    cachedUser = data.user;
+    return { authenticated: true, user: data.user };
+  } catch {
+    cachedUser = null;
+    return {
+      authenticated: false,
+      user: null,
+      serverError: 'Không kết nối được máy chủ Backend API.',
+    };
   }
 }
 
 export function getAuthenticatedAdminUser(): string {
-  try {
-    const raw = sessionStorage.getItem(ADMIN_SESSION_KEY);
-    if (!raw) return 'admin';
-    const parsed = JSON.parse(raw) as { user?: string };
-    return parsed.user || 'admin';
-  } catch {
-    return 'admin';
-  }
+  return cachedUser?.username || 'admin';
 }
 
-export function logoutAdmin(): void {
+export async function logoutAdmin(): Promise<void> {
+  cachedUser = null;
   try {
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    await fetch(`${API_BASE}/api/admin/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    });
   } catch {
-    // ignore
+    // ignore network failure on logout
   }
 }

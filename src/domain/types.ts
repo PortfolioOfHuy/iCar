@@ -99,8 +99,8 @@ export interface ExportRecord {
 }
 
 export interface AdminStatsSummary {
-  mode: 'supabase' | 'custom_api' | 'local';
-  imageHostMode: 'supabase' | 'cloudinary' | 'imgbb' | 'custom_api' | 'local';
+  mode: 'postgres' | 'supabase' | 'custom_api' | 'local';
+  imageHostMode: 'vps' | 'supabase' | 'cloudinary' | 'imgbb' | 'custom_api' | 'local';
   totalVisits: number;
   todayVisits: number;
   uniqueVisitors: number;

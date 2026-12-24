@@ -5,7 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc -b && vite build",
+    "dev:server": "tsx watch server/index.ts",
+    "dev:all": "concurrently -n WEB,API -c cyan,yellow \"npm run dev\" \"npm run dev:server\"",
+    "build:client": "tsc -b && vite build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build": "npm run build:client && npm run build:server",
+    "start": "node dist-server/index.js",
+    "db:init": "tsx server/scripts/initDb.ts",
     "preview": "vite preview --host"
   },
   "dependencies": {
@@ -14,8 +20,15 @@
     "@fontsource/be-vietnam-pro": "^5.1.0",
     "@fontsource/great-vibes": "^5.1.0",
     "@supabase/supabase-js": "^2.47.10",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "helmet": "^8.3.1",
     "lucide-react": "^0.469.0",
+    "multer": "^2.5.0",
     "peerjs": "^1.5.4",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -24,14 +37,20 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
+    "@types/compression": "^1.8.1",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^4.17.25",
+    "@types/multer": "^2.3.0",
+    "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
     "@types/three": "^0.170.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.2.5",
     "tailwindcss": "^4.0.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
   }
 }
-

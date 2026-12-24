@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { trackPageVisit } from './services/dataHostService';
-import { isAdminAuthenticated } from './services/adminAuthService';
+import { checkAdminSession, type AdminUserInfo } from './services/adminAuthService';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { MobileDownloadPage } from './components/share/MobileDownloadPage';
 
@@ -39,18 +39,19 @@ function detectRoute(): {
   return { route: 'studio' };
 }
 
-function FullscreenLoader() {
+function FullscreenLoader({ label = 'Đang khởi tạo iCAUR Studio 3D...' }: { label?: string }) {
   return (
     <div className="min-h-screen bg-[#0a0807] flex flex-col items-center justify-center gap-3 text-xs text-[#e4d6cd]/75">
       <Loader2 className="w-8 h-8 text-[#c49f70] animate-spin" strokeWidth={2.2} />
-      <span>Đang khởi tạo iCAUR Studio 3D...</span>
+      <span>{label}</span>
     </div>
   );
 }
 
 export function App() {
   const [routeInfo, setRouteInfo] = useState(detectRoute);
-  const [adminAuthed, setAdminAuthed] = useState(() => isAdminAuthenticated());
+  const [adminUser, setAdminUser] = useState<AdminUserInfo | null>(null);
+  const [checkingAdmin, setCheckingAdmin] = useState(() => detectRoute().route === 'admin');
 
   useEffect(() => {
     const onPop = () => setRouteInfo(detectRoute());
@@ -61,6 +62,21 @@ export function App() {
       window.removeEventListener('hashchange', onPop);
     };
   }, []);
+
+  // Verify admin session against PostgreSQL backend whenever visiting /admin
+  useEffect(() => {
+    if (routeInfo.route !== 'admin') return;
+    let cancelled = false;
+    setCheckingAdmin(true);
+    void checkAdminSession().then((res) => {
+      if (cancelled) return;
+      setAdminUser(res.authenticated ? res.user : null);
+      setCheckingAdmin(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeInfo.route]);
 
   // Track customer visit non-blocking (exclude /admin)
   useEffect(() => {
@@ -81,15 +97,18 @@ export function App() {
   if (routeInfo.route === 'admin') {
     return (
       <ErrorBoundary fallbackTitle="Lỗi trang quản trị Admin">
-        <Suspense fallback={<FullscreenLoader />}>
-          {adminAuthed ? (
+        <Suspense fallback={<FullscreenLoader label="Đang tải trang quản trị..." />}>
+          {checkingAdmin ? (
+            <FullscreenLoader label="Đang kiểm tra phiên đăng nhập Admin..." />
+          ) : adminUser ? (
             <AdminDashboard
-              onLogout={() => setAdminAuthed(false)}
+              adminUsername={adminUser.username}
+              onLogout={() => setAdminUser(null)}
               onBackToStudio={() => navigateTo('/')}
             />
           ) : (
             <AdminLogin
-              onSuccess={() => setAdminAuthed(true)}
+              onSuccess={(user) => setAdminUser(user)}
               onBackToStudio={() => navigateTo('/')}
             />
           )}

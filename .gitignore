@@ -3,10 +3,14 @@ node_modules/
 
 # Build outputs & caches
 dist/
+dist-server/
 dist-ssr/
 .vite/
 *.tsbuildinfo
 coverage/
+
+# Customer uploaded PNG exports on VPS disk (NEVER commit user uploads)
+uploads/
 
 # Environment & Secrets (NEVER commit real credentials)
 .env

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Box,
   CheckCircle2,
   Cloud,
+  Database,
   Download,
   ExternalLink,
   FileSpreadsheet,
@@ -20,48 +22,63 @@ import {
   X,
 } from 'lucide-react';
 import type { AdminStatsSummary, CustomerLeadRecord, ModelAssetStatus } from '../../domain/types';
-import { deleteLeadById, fetchAdminAnalytics } from '../../services/dataHostService';
+import {
+  AdminUnauthorizedError,
+  deleteLeadById,
+  fetchAdminAnalytics,
+} from '../../services/dataHostService';
 import { checkModelsAvailability } from '../../services/modelRepository';
 import { exportLeadsToCsv } from '../../services/csvExportService';
 import { getAuthenticatedAdminUser, logoutAdmin } from '../../services/adminAuthService';
 import { IcaurWordmark } from '../common/IcaurWordmark';
 
 interface AdminDashboardProps {
+  adminUsername?: string;
   onLogout: () => void;
   onBackToStudio: () => void;
 }
 
-export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps) {
+export function AdminDashboard({ adminUsername, onLogout, onBackToStudio }: AdminDashboardProps) {
   const [stats, setStats] = useState<AdminStatsSummary | null>(null);
   const [modelsStatus, setModelsStatus] = useState<ModelAssetStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [modelFilter, setModelFilter] = useState<'ALL' | 'V23' | 'V27'>('ALL');
   const [dateFilter, setDateFilter] = useState<'ALL' | 'TODAY'>('ALL');
   const [lightboxLead, setLightboxLead] = useState<CustomerLeadRecord | null>(null);
 
-  const adminUser = getAuthenticatedAdminUser();
+  const adminUser = adminUsername || getAuthenticatedAdminUser();
 
-  const loadData = useCallback(async (silent = false) => {
-    if (silent) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const analytics = await fetchAdminAnalytics();
-      setStats(analytics);
-      if (!silent) {
-        const assetChecks = await checkModelsAvailability();
-        setModelsStatus(assetChecks);
+  const loadData = useCallback(
+    async (silent = false) => {
+      if (silent) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const analytics = await fetchAdminAnalytics();
+        setStats(analytics);
+        setLoadError(null);
+        if (!silent) {
+          const assetChecks = await checkModelsAvailability();
+          setModelsStatus(assetChecks);
+        }
+      } catch (err) {
+        if (err instanceof AdminUnauthorizedError) {
+          onLogout();
+          return;
+        }
+        const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu từ PostgreSQL.';
+        setLoadError(msg);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-    } catch (err) {
-      console.warn('[AdminDashboard] Refresh failed:', err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    [onLogout]
+  );
 
   useEffect(() => {
     void loadData(false);
@@ -93,12 +110,18 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
 
   const handleDeleteLead = async (lead: CustomerLeadRecord) => {
     if (!window.confirm(`Xóa thông tin khách hàng "${lead.fullName}" (${lead.phone})?`)) return;
-    await deleteLeadById(lead.id);
-    await loadData(true);
+    try {
+      await deleteLeadById(lead.id);
+      await loadData(true);
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        onLogout();
+      }
+    }
   };
 
-  const handleLogout = () => {
-    logoutAdmin();
+  const handleLogout = async () => {
+    await logoutAdmin();
     onLogout();
   };
 
@@ -134,12 +157,17 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
             {stats && (
               <span
                 className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border ${
-                  stats.mode === 'supabase' || stats.mode === 'custom_api'
+                  stats.mode === 'postgres' || stats.mode === 'supabase' || stats.mode === 'custom_api'
                     ? 'bg-[#059669]/15 border-[#34d399]/35 text-[#34d399]'
                     : 'bg-[#c49f70]/12 border-[#c49f70]/35 text-[#c49f70]'
                 }`}
               >
-                {stats.mode === 'local' ? (
+                {stats.mode === 'postgres' ? (
+                  <>
+                    <Database className="w-3.5 h-3.5" strokeWidth={2} />
+                    <span>PostgreSQL · VPS Backend</span>
+                  </>
+                ) : stats.mode === 'local' ? (
                   <>
                     <HardDrive className="w-3.5 h-3.5" strokeWidth={2} />
                     <span>Chế độ Local Preview</span>
@@ -200,7 +228,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
 
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => void handleLogout()}
               title={`Đăng xuất (${adminUser})`}
               className="min-h-[36px] px-3 rounded-full bg-[#7f1d1d]/30 hover:bg-[#7f1d1d]/50 border border-[#f87171]/35 text-xs font-semibold text-[#fca5a5] inline-flex items-center gap-1.5 transition-colors"
             >
@@ -212,18 +240,22 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
       </header>
 
       <main className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-10 pt-7 space-y-6">
-        {stats?.mode === 'local' && (
-          <div className="p-4 rounded-xl bg-[#c49f70]/10 border border-[#c49f70]/35 text-xs space-y-1">
-            <p className="font-bold text-[#c49f70]">
-              Đang chạy Chế độ Local Preview — Dữ liệu chỉ lưu trên trình duyệt hiện tại
-            </p>
-            <p className="text-[#e4d6cd]/80 leading-relaxed">
-              Để đồng bộ lượt truy cập, thu thập thông tin từ <strong>200+ điện thoại khách hàng</strong> và upload ảnh PNG lên Host công khai: tạo project miễn phí trên <strong>Supabase</strong>, chạy{' '}
-              <code className="px-1.5 py-0.5 rounded bg-white/10 text-[#c49f70] font-mono">supabase/schema.sql</code> rồi điền{' '}
-              <code className="px-1.5 py-0.5 rounded bg-white/10 text-[#c49f70] font-mono">VITE_SUPABASE_URL</code> &amp;{' '}
-              <code className="px-1.5 py-0.5 rounded bg-white/10 text-[#c49f70] font-mono">VITE_SUPABASE_ANON_KEY</code> vào{' '}
-              <code className="px-1.5 py-0.5 rounded bg-white/10 text-[#c49f70] font-mono">.env.local</code> hoặc biến môi trường deploy.
-            </p>
+        {loadError && (
+          <div className="p-4 rounded-xl bg-[#7f1d1d]/30 border border-[#f87171]/45 text-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-[#f87171] shrink-0 mt-0.5" strokeWidth={2} />
+              <div className="space-y-0.5 min-w-0">
+                <p className="font-bold text-[#fca5a5]">Không thể kết nối dữ liệu PostgreSQL</p>
+                <p className="text-[#fca5a5]/85 break-words">{loadError}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadData(false)}
+              className="px-3 py-1.5 rounded-lg bg-[#1a1411] border border-[#f87171]/40 text-[#fca5a5] hover:text-white font-semibold shrink-0"
+            >
+              Thử lại
+            </button>
           </div>
         )}
 
@@ -468,7 +500,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                   <th className="py-3.5 px-4">Số điện thoại</th>
                   <th className="py-3.5 px-4">Email</th>
                   <th className="py-3.5 px-4">Xe &amp; Sơn 3 vùng</th>
-                  <th className="py-3.5 px-4">Chữ ký Capo</th>
+                  <th className="py-3.5 px-4">Chữ ký &amp; Họa tiết</th>
                   <th className="py-3.5 px-4">Ảnh bản Custom</th>
                   <th className="py-3.5 px-4 text-right">Thao tác</th>
                 </tr>
