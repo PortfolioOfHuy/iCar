@@ -55,6 +55,9 @@ export function StudioPage() {
       pendingQrPoseRef.current = decoded.camera;
     }
     setQrRestoredBanner(true);
+    window.setTimeout(() => {
+      document.getElementById('s-3d')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
   }, []);
 
   const handleModelLoaded = useCallback(() => {
@@ -133,12 +136,12 @@ export function StudioPage() {
       <Header onSelectModel={handleSelectModel} onOpenExport={() => void handleOpenExport()} />
 
       <main>
+        <ModelSelectorHero onSelectModel={handleSelectModel} />
         <StudioWorkspace
           engineRef={engineRef}
           onOpenExport={() => void handleOpenExport()}
           onModelLoaded={handleModelLoaded}
         />
-        <ModelSelectorHero onSelectModel={handleSelectModel} />
         <SpecComparisonTable />
       </main>
 

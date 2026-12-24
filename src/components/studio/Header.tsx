@@ -16,7 +16,7 @@ export function Header({ onSelectModel, onOpenExport }: HeaderProps) {
       <div className="w-full h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Crisp Brand Mark (slightly slimmer on 360px mobile so nothing crowds) */}
         <a
-          href="#s-3d"
+          href="#chon-xe"
           className="icaur-logo-link flex items-center gap-2.5 py-1 shrink-0"
           aria-label="iCAUR Studio 3D"
         >

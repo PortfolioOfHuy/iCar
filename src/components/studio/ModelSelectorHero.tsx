@@ -33,7 +33,6 @@ function EditorialVehicleCard({
           <img
             src={meta.heroImageUrl}
             alt={`iCAUR ${modelId}`}
-            loading="lazy"
             decoding="async"
             onError={() => setHeroBroken(true)}
             className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.02]"
@@ -88,29 +87,34 @@ export function ModelSelectorHero({ onSelectModel }: ModelSelectorHeroProps) {
   const model = useStudioStore((s) => s.model);
 
   return (
-    <section id="chon-xe" className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-[1320px] mx-auto">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold text-[#111111] tracking-tight">
-            Hai dòng xe tùy biến tại Studio
-          </h2>
-          <p className="text-[13.5px] text-[#666666] mt-1">
-            Chọn mẫu xe để chuyển đổi trực tiếp trên sân khấu 3D phía trên.
-          </p>
+    <section
+      id="chon-xe"
+      className="pt-[78px] sm:pt-[92px] pb-10 sm:pb-14 px-4 sm:px-6 lg:px-8 border-b border-[#e7e7e7] bg-white scroll-mt-[56px]"
+    >
+      <div className="max-w-[1320px] mx-auto">
+        <div className="mb-6 sm:mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-semibold text-[#111111] tracking-tight">
+              Hai dòng xe tùy biến tại Studio
+            </h2>
+            <p className="text-[13px] sm:text-[13.5px] text-[#666666] mt-1">
+              Chọn mẫu xe bên dưới để bắt đầu tùy biến trực tiếp trên sân khấu 3D.
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <EditorialVehicleCard
-          modelId="V23"
-          active={model === 'V23'}
-          onSelect={() => onSelectModel('V23', true)}
-        />
-        <EditorialVehicleCard
-          modelId="V27"
-          active={model === 'V27'}
-          onSelect={() => onSelectModel('V27', true)}
-        />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
+          <EditorialVehicleCard
+            modelId="V23"
+            active={model === 'V23'}
+            onSelect={() => onSelectModel('V23', true)}
+          />
+          <EditorialVehicleCard
+            modelId="V27"
+            active={model === 'V27'}
+            onSelect={() => onSelectModel('V27', true)}
+          />
+        </div>
       </div>
     </section>
   );
