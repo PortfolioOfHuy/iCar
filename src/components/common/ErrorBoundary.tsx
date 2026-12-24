@@ -25,15 +25,15 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (!this.state.hasError) return this.props.children;
     return (
-      <div className="min-h-[320px] flex items-center justify-center p-6 bg-white border border-black/10 rounded-3xl text-center shadow-sm">
+      <div className="min-h-[320px] flex items-center justify-center p-6 bg-[#120f0e] border border-[#e4d6cd]/15 rounded-xl text-center shadow-xl">
         <div className="max-w-md space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#f37021]/12 text-[#f37021] flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-xl bg-[#f37021]/15 text-[#f37021] flex items-center justify-center mx-auto">
             <AlertTriangle className="w-6 h-6" strokeWidth={1.8} />
           </div>
-          <h3 className="text-base font-bold text-[#141210]">
+          <h3 className="text-base font-semibold text-white">
             {this.props.fallbackTitle || 'Không thể hiển thị khu vực này'}
           </h3>
-          <p className="text-xs text-[#5c564f] leading-relaxed">
+          <p className="text-xs text-[#e4d6cd]/70 leading-relaxed">
             Trình duyệt vừa gặp sự cố tạm thời ({this.state.message}). Nhấn tải lại để khôi phục ngay.
           </p>
           <button

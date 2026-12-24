@@ -41,9 +41,9 @@ function detectRoute(): {
 
 function FullscreenLoader() {
   return (
-    <div className="min-h-screen bg-[#f7f7f5] flex flex-col items-center justify-center gap-3 text-xs text-[#5c564f]">
-      <Loader2 className="w-8 h-8 text-[#f37021] animate-spin" strokeWidth={2.2} />
-      <span>Đang khởi tạo iCAUR Atelier 3D...</span>
+    <div className="min-h-screen bg-[#0a0807] flex flex-col items-center justify-center gap-3 text-xs text-[#e4d6cd]/75">
+      <Loader2 className="w-8 h-8 text-[#c49f70] animate-spin" strokeWidth={2.2} />
+      <span>Đang khởi tạo iCAUR Studio 3D...</span>
     </div>
   );
 }

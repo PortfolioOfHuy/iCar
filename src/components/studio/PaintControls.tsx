@@ -31,8 +31,8 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
       {/* 1. Vị trí sơn */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <span className="text-[12px] font-semibold text-[#111111]">Vị trí sơn</span>
-          <span className="text-[12px] text-[#666666]">{PAINT_ZONE_LABELS[activeZone].subtitle}</span>
+          <span className="text-[12px] font-semibold text-[#e4d6cd]">Vị trí sơn</span>
+          <span className="text-[12px] text-[#c49f70] font-medium">{PAINT_ZONE_LABELS[activeZone].subtitle}</span>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
@@ -44,23 +44,25 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
                 key={z}
                 type="button"
                 onClick={() => onSelectZone(z, true)}
-                className={`py-2.5 px-3 rounded-md border text-left transition-colors flex flex-col gap-1.5 ${
+                className={`py-2.5 px-3 rounded-lg border text-left transition-colors flex flex-col gap-1.5 ${
                   isActive
-                    ? 'border-[#111111] bg-[#111111] text-white'
-                    : 'border-[#e0e0e0] bg-white text-[#222222] hover:border-[#999999]'
+                    ? 'border-[#c49f70] bg-[#c49f70]/15 text-white'
+                    : 'border-[#e4d6cd]/15 bg-[#1a1411] text-[#e4d6cd] hover:border-[#c49f70]/60'
                 }`}
               >
                 <div className="flex items-center justify-between w-full">
                   <Icon
-                    className={`w-4 h-4 ${isActive ? 'text-white/90' : 'text-[#555555]'}`}
+                    className={`w-4 h-4 ${isActive ? 'text-[#c49f70]' : 'text-[#e4d6cd]/60'}`}
                     strokeWidth={1.75}
                   />
                   <span
-                    className="w-3 h-3 rounded-full border border-white/70 shadow-xs shrink-0"
+                    className="w-3 h-3 rounded-full border border-white/50 shadow-xs shrink-0"
                     style={{ backgroundColor: carPaint[z].hex }}
                   />
                 </div>
-                <span className="text-[12px] font-semibold leading-tight">{PAINT_ZONE_LABELS[z].title}</span>
+                <span className="text-[12px] font-semibold leading-tight text-white">
+                  {PAINT_ZONE_LABELS[z].title}
+                </span>
               </button>
             );
           })}
@@ -70,10 +72,10 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
       {/* 2. Bảng màu sơn ngoại thất */}
       <div>
         <div className="flex items-baseline justify-between gap-2 mb-3.5">
-          <span className="text-[12px] font-semibold text-[#111111]">
-            Màu sơn · {PAINT_ZONE_LABELS[activeZone].title}
+          <span className="text-[12px] font-semibold text-[#e4d6cd]">
+            Màu sơn · <span className="text-[#c49f70]">{PAINT_ZONE_LABELS[activeZone].title}</span>
           </span>
-          <span className="text-[12px] text-[#555555] truncate">{currentZoneColor.name}</span>
+          <span className="text-[12px] text-white font-medium truncate">{currentZoneColor.name}</span>
         </div>
 
         <div className="grid grid-cols-5 gap-3">
@@ -92,14 +94,14 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
                 >
                   {isSelected && (
                     <Check
-                      className={`w-4 h-4 ${isLight ? 'text-[#111111]' : 'text-white'}`}
+                      className={`w-4 h-4 ${isLight ? 'text-[#231815]' : 'text-white'}`}
                       strokeWidth={2.5}
                     />
                   )}
                 </button>
                 <span
                   className={`text-[10.5px] text-center leading-tight ${
-                    isSelected ? 'text-[#111111] font-semibold' : 'text-[#666666]'
+                    isSelected ? 'text-[#c49f70] font-semibold' : 'text-[#e4d6cd]/65'
                   }`}
                 >
                   {item.shortLabel.replace('iCAUR', '').trim() || item.shortLabel}
@@ -109,9 +111,9 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
           })}
         </div>
 
-        <div className="mt-5 pt-4 border-t border-[#efefef] flex items-center gap-2.5">
-          <label className="h-[40px] px-3 rounded-md border border-[#e0e0e0] hover:border-[#999999] bg-white inline-flex items-center gap-2 cursor-pointer transition-colors">
-            <Pipette className="w-3.5 h-3.5 text-[#555555]" strokeWidth={1.75} />
+        <div className="mt-5 pt-4 border-t border-[#e4d6cd]/12 flex items-center gap-2.5">
+          <label className="h-[40px] px-3 rounded-lg border border-[#e4d6cd]/20 hover:border-[#c49f70] bg-[#1a1411] inline-flex items-center gap-2 cursor-pointer transition-colors">
+            <Pipette className="w-3.5 h-3.5 text-[#c49f70]" strokeWidth={1.75} />
             <input
               type="color"
               value={currentZoneColor.hex}
@@ -119,13 +121,13 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
               aria-label="Chọn mã màu tùy chỉnh"
               className="w-5 h-5 border-0 bg-transparent p-0 cursor-pointer"
             />
-            <span className="text-[12px] font-medium text-[#222222] whitespace-nowrap">Màu tùy chọn</span>
+            <span className="text-[12px] font-medium text-[#e4d6cd] whitespace-nowrap">Màu tùy chọn</span>
           </label>
 
           <button
             type="button"
             onClick={applyZoneColorToWholeCar}
-            className="flex-1 h-[40px] px-3 rounded-md border border-[#111111] bg-white hover:bg-[#111111] hover:text-white text-[#111111] text-[12px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5"
+            className="flex-1 h-[40px] px-3 rounded-lg border border-[#c49f70]/55 bg-[#c49f70]/10 hover:bg-[#c49f70] hover:text-[#231815] text-[#c49f70] text-[12px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5"
           >
             <PaintBucket className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>Sơn đồng bộ toàn xe</span>
@@ -134,9 +136,9 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
       </div>
 
       {/* 3. Chất liệu bề mặt */}
-      <div className="pt-5 border-t border-[#efefef]">
-        <span className="text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 mb-3">
-          <Layers className="w-3.5 h-3.5 text-[#555555]" strokeWidth={1.75} />
+      <div className="pt-5 border-t border-[#e4d6cd]/12">
+        <span className="text-[12px] font-semibold text-[#e4d6cd] inline-flex items-center gap-1.5 mb-3">
+          <Layers className="w-3.5 h-3.5 text-[#c49f70]" strokeWidth={1.75} />
           <span>Chất liệu bề mặt</span>
         </span>
         <div className="grid grid-cols-3 gap-2">
@@ -148,14 +150,16 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
                 key={f}
                 type="button"
                 onClick={() => setFinish(f)}
-                className={`py-2.5 px-2 rounded-md border text-center transition-colors ${
+                className={`py-2.5 px-2 rounded-lg border text-center transition-colors ${
                   active
-                    ? 'border-[#111111] bg-[#111111] text-white'
-                    : 'border-[#e0e0e0] bg-white text-[#333333] hover:border-[#999999]'
+                    ? 'border-[#c49f70] bg-[#c49f70] text-[#231815]'
+                    : 'border-[#e4d6cd]/15 bg-[#1a1411] text-[#e4d6cd] hover:border-[#c49f70]/60'
                 }`}
               >
-                <div className="text-[12.5px] font-semibold">{preset.label.split(' ').slice(-1)[0]}</div>
-                <div className={`text-[10.5px] mt-0.5 ${active ? 'text-white/70' : 'text-[#777777]'}`}>
+                <div className={`text-[12.5px] font-semibold ${active ? 'text-[#231815]' : 'text-white'}`}>
+                  {preset.label.split(' ').slice(-1)[0]}
+                </div>
+                <div className={`text-[10.5px] mt-0.5 ${active ? 'text-[#231815]/75' : 'text-[#e4d6cd]/60'}`}>
                   {f === 'metallic' ? 'Bóng sâu' : f === 'satin' ? 'Bán bóng' : 'Nhám mịn'}
                 </div>
               </button>
@@ -164,18 +168,18 @@ export function PaintControls({ onSelectZone, onFocusSignature }: PaintControlsP
         </div>
       </div>
 
-      {/* Direct clean link to Hood Drawing */}
-      <div className="pt-4 border-t border-[#efefef]">
+      {/* Direct link to Hood Drawing */}
+      <div className="pt-4 border-t border-[#e4d6cd]/12">
         <button
           type="button"
           onClick={onFocusSignature}
-          className="w-full py-3 px-3.5 rounded-md bg-[#f7f7f7] hover:bg-[#efefef] text-[#111111] text-[12.5px] font-medium flex items-center justify-between transition-colors"
+          className="w-full py-3 px-3.5 rounded-lg bg-[#1a1411] hover:bg-[#231815] border border-[#e4d6cd]/15 hover:border-[#c49f70]/50 text-[#e4d6cd] hover:text-white text-[12.5px] font-medium flex items-center justify-between transition-colors"
         >
           <span className="inline-flex items-center gap-2">
-            <PenTool className="w-4 h-4 text-[#555555]" strokeWidth={1.75} />
+            <PenTool className="w-4 h-4 text-[#c49f70]" strokeWidth={1.75} />
             <span>Vẽ họa tiết hoặc ký tên lên Nắp Capo 3D</span>
           </span>
-          <ArrowRight className="w-4 h-4 text-[#555555]" strokeWidth={1.75} />
+          <ArrowRight className="w-4 h-4 text-[#c49f70]" strokeWidth={1.75} />
         </button>
       </div>
     </div>

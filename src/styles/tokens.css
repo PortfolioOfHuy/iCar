@@ -1,27 +1,31 @@
 /* ============================================================================
- * iCAUR Automotive Showroom Configurator — Precision Architectural Tokens
- * Clean, crisp, restrained automotive studio aesthetic (zero AI-card clutter)
+ * iCAUR Việt Nam Showroom Studio 3D — Authentic Ver 23 Brand Palette
+ * Deep Espresso (#0a0807) · Panel (#120f0e) · Rock (#231815) · Cream (#e4d6cd)
+ * Champagne Gold (#c49f70) · iCAUR Orange (#f37021)
  * ============================================================================ */
 
 :root {
-  --bg-page: #ffffff;
-  --bg-panel: #ffffff;
-  --bg-subtle: #f5f5f5;
-  --bg-stage-top: #f7f7f8;
-  --bg-stage-mid: #ffffff;
-  --bg-stage-floor: #eceef1;
+  --ink: #0a0807;
+  --panel: #120f0e;
+  --panel2: #1a1411;
+  --rock: #231815;
+  --cream: #e4d6cd;
+  --gold: #c49f70;
+  --gold-dim: rgba(196, 159, 112, 0.32);
+  --brown: #5c3629;
+  --orange: #f37021;
+  --muted: rgba(228, 214, 205, 0.6);
+  --hair: rgba(228, 214, 205, 0.14);
 
-  --ink-primary: #111111;
-  --ink-secondary: #555555;
-  --ink-muted: #808080;
-
-  --brand-accent: #e8631a;
-  --brand-accent-hover: #d1530f;
-  --brand-gold: #a8834d;
-
-  --line-light: #e7e7e7;
-  --line-medium: #d4d4d4;
-  --line-dark: #111111;
+  --bg-page: var(--ink);
+  --bg-panel: var(--panel);
+  --bg-subtle: var(--panel2);
+  --ink-primary: #ffffff;
+  --ink-secondary: var(--cream);
+  --ink-muted: var(--muted);
+  --brand-accent: var(--orange);
+  --brand-accent-hover: #ff7e30;
+  --brand-gold: var(--gold);
 
   --icaur-wordmark-uri: url('/assets/icaur-wordmark.png');
 }
@@ -48,9 +52,9 @@
 
 .icaur-header-logo {
   display: inline-block;
-  height: 18px;
-  width: calc(18px * 5.5771);
-  background-color: #111111;
+  height: 19px;
+  width: calc(19px * 5.5771);
+  background-color: #ffffff;
   -webkit-mask-image: var(--icaur-wordmark-uri);
   mask-image: var(--icaur-wordmark-uri);
   -webkit-mask-size: contain;
@@ -59,23 +63,41 @@
   mask-repeat: no-repeat;
   -webkit-mask-position: left center;
   mask-position: left center;
-  transition: opacity 0.2s ease;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1), background-color 0.25s ease;
 }
 
 .icaur-logo-link:hover .icaur-header-logo {
-  opacity: 0.72;
+  background-color: var(--gold);
+  transform: scale(1.03);
 }
 
-/* Primary Showroom Action Button — sharp, authoritative, zero cheesy glow */
+.icaur-header {
+  background: rgba(35, 24, 21, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.eyebrow {
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Primary Showroom Action Button — Ver 23 Signature iCAUR Orange */
 .cta-primary {
-  background-color: var(--brand-accent);
+  background-color: var(--orange);
   color: #ffffff;
   font-weight: 600;
-  transition: background-color 0.18s ease, transform 0.15s ease;
+  letter-spacing: 0.02em;
+  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 0.2s ease, filter 0.2s ease;
 }
 
 .cta-primary:hover:not(:disabled) {
-  background-color: var(--brand-accent-hover);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 28px rgba(243, 112, 33, 0.32);
 }
 
 .cta-primary:active:not(:disabled) {
@@ -83,43 +105,36 @@
 }
 
 .cta-primary:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-/* Pure Clean Automotive Showroom White Floor / Cyclorama (No harsh gradients) */
+/* Ver 23 Neutral Architectural Studio Grey Backdrop */
 .showroom-stage-bg {
-  background: linear-gradient(
-    180deg,
-    #f6f6f7 0%,
-    #fbfbfb 44%,
-    #ffffff 63%,
-    #f2f3f5 76%,
-    #e8eaee 100%
-  );
+  background: radial-gradient(circle at 50% 42%, #3d424a 0%, #292d33 54%, #1b1d21 100%);
   position: relative;
 }
 
 .showroom-stage-bg.alpha-checkerboard {
-  background-color: #f3f4f6 !important;
+  background-color: #25282d !important;
   background-image:
-    linear-gradient(45deg, #e3e5e9 25%, transparent 25%),
-    linear-gradient(-45deg, #e3e5e9 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e3e5e9 75%),
-    linear-gradient(-45deg, transparent 75%, #e3e5e9 75%) !important;
-  background-size: 22px 22px !important;
-  background-position: 0 0, 0 11px, 11px -11px, -11px 0 !important;
+    linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.05) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.05) 75%) !important;
+  background-size: 24px 24px !important;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0 !important;
 }
 
 .preview-alpha-grid {
-  background-color: #f7f8fa;
+  background-color: #161312;
   background-image:
-    linear-gradient(45deg, #e6e8ec 25%, transparent 25%),
-    linear-gradient(-45deg, #e6e8ec 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e6e8ec 75%),
-    linear-gradient(-45deg, transparent 75%, #e6e8ec 75%);
-  background-size: 18px 18px;
-  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    linear-gradient(45deg, #241f1d 25%, transparent 25%),
+    linear-gradient(-45deg, #241f1d 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #241f1d 75%),
+    linear-gradient(-45deg, transparent 75%, #241f1d 75%);
+  background-size: 22px 22px;
+  background-position: 0 0, 0 11px, 11px -11px, -11px 0;
 }
 
 .car3d-stage {
@@ -143,64 +158,68 @@
   touch-action: none;
 }
 
-/* Grounded, soft real-showroom contact shadow beneath tires (separated from PNG export) */
+/* Ver 23 Grounded Studio Contact Shadow beneath tires (excluded from PNG export) */
 .car3d-contact-shadow {
   z-index: 1;
   pointer-events: none;
   position: absolute;
-  bottom: 13.5%;
+  bottom: 12%;
   left: 50%;
   transform: translateX(-50%);
-  width: 60%;
-  height: 68px;
+  width: 66%;
+  height: 72px;
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
-    rgba(0, 0, 0, 0.22) 0%,
-    rgba(0, 0, 0, 0.11) 44%,
-    rgba(0, 0, 0, 0.025) 70%,
-    rgba(0, 0, 0, 0) 100%
+    rgba(0, 0, 0, 0.72) 0%,
+    rgba(0, 0, 0, 0.3) 48%,
+    rgba(0, 0, 0, 0) 76%
   );
-  filter: blur(11px);
+  filter: blur(14px);
 }
 
-/* Precision Flat Automotive Paint Swatch Tile (like Porsche / BMW sample chips) */
+/* Automotive Paint Swatch Tile — Ver 23 Champagne Gold Active Ring */
 .paint-chip {
   width: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 8px;
-  border: 1px solid rgba(0, 0, 0, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   position: relative;
   transition: transform 0.16s ease, box-shadow 0.16s ease;
   cursor: pointer;
 }
 
 .paint-chip:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+  transform: translateY(-1px) scale(1.04);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
 }
 
 .paint-chip.active {
-  outline: 2px solid #111111;
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
-/* Clean Drawing Surface — overscroll-behavior prevents accidental pull-to-refresh on mobile */
+/* Signature Pad Surfaces — overscroll-behavior prevents accidental pull-to-refresh on mobile */
 .sig-pad-dark {
   cursor: crosshair;
   touch-action: none;
   overscroll-behavior: contain;
-  background-color: #181818;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
-  background-size: 16px 16px;
+  background-color: #1a1411;
+  background-image:
+    linear-gradient(45deg, rgba(228, 214, 205, 0.04) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(228, 214, 205, 0.04) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(228, 214, 205, 0.04) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(228, 214, 205, 0.04) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
 }
 
 .sig-pad-light {
   cursor: crosshair;
   touch-action: none;
   overscroll-behavior: contain;
-  background-color: #f4f4f5;
-  background-image: radial-gradient(rgba(0, 0, 0, 0.1) 1px, transparent 1px);
+  background-color: #e4d6cd;
+  background-image: radial-gradient(rgba(35, 24, 21, 0.14) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 

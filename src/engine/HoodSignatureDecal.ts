@@ -174,25 +174,42 @@ export class HoodSignatureTextureController {
     const hasTyped = s.mode === 'type' && s.text.trim().length > 0;
     if (!hasDrawn && !hasTyped) return;
 
+    // Khung phẳng trung tâm Nắp Capo (nằm gọn giữa 2 đường gân nổi trái/phải & mép trên/dưới trên canvas 2048x2048)
+    const FRAME_X = 468;
+    const FRAME_Y = 380;
+    const FRAME_W = 1112;
+    const FRAME_H = 1320;
+    const SAFE_TEXT_MAX_W = 1000;
+
     ctx.save();
     ctx.scale(scaleFactor, scaleFactor);
 
-    const W = 2048;
-    const H = 2048;
-    const cx = W / 2 + s.x * 3.2;
-    const cy = H / 2 - s.y * 3.2;
+    // Clip mềm theo đúng dáng khung bo góc giữa Nắp Capo để chữ/nét vẽ không bao giờ tràn ra gân nổi hay ra ngoài xe
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(FRAME_X, FRAME_Y, FRAME_W, FRAME_H, 92);
+    } else {
+      ctx.rect(FRAME_X, FRAME_Y, FRAME_W, FRAME_H);
+    }
+    ctx.clip();
+
+    const frameCenterX = FRAME_X + FRAME_W / 2;
+    const frameCenterY = FRAME_Y + FRAME_H / 2;
+    const cx = frameCenterX + s.x * 2.2;
+    const cy = frameCenterY - s.y * 2.6;
     ctx.translate(cx, cy);
     ctx.rotate((s.rot * Math.PI) / 180);
-    ctx.scale(s.scale, s.scale);
 
     ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
     ctx.shadowBlur = 5;
     ctx.shadowOffsetY = 2;
 
     if (hasDrawn) {
+      ctx.scale(s.scale, s.scale);
       const padW = 480;
       const padH = 165;
-      ctx.scale(2.8, 2.8);
+      // Scale 2.05 giúp toàn bộ bảng vẽ 480px nằm gọn đẹp (~984px) trong khung trung tâm Nắp Capo
+      ctx.scale(2.05, 2.05);
       for (const st of s.strokes) {
         if (st.points.length < 2) continue;
         ctx.beginPath();
@@ -216,10 +233,25 @@ export class HoodSignatureTextureController {
       }
     } else if (hasTyped) {
       const label = s.text.trim();
-      ctx.fillStyle = s.color;
-      ctx.font = `240px "${s.fontFamily}", cursive`;
+      const baseFontSize = 240;
+      ctx.font = `${baseFontSize}px "${s.fontFamily}", cursive`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+
+      // Đo cả bề rộng thực tế lẫn đuôi nét chữ ký (swash) để tự động co giãn vừa khít trong khung Capo
+      const m = ctx.measureText(label);
+      const visualW = Math.max(
+        m.width,
+        (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0),
+        1
+      );
+      const desiredW = visualW * s.scale;
+      const maxAllowedW = s.scale > 1 ? Math.min(FRAME_W - 56, SAFE_TEXT_MAX_W * 1.05) : SAFE_TEXT_MAX_W;
+      const fitRatio = desiredW > maxAllowedW ? maxAllowedW / desiredW : 1;
+      const effectiveScale = s.scale * fitRatio;
+
+      ctx.scale(effectiveScale, effectiveScale);
+      ctx.fillStyle = s.color;
 
       const extraStroke = Math.max(0, (s.width - 2) * 1.8);
       if (extraStroke > 0.2) {

@@ -132,7 +132,7 @@ export function StudioPage() {
   }, [notifyToast, setShareModalOpen]);
 
   return (
-    <div className="min-h-screen bg-white text-[#111111]">
+    <div className="min-h-screen bg-[#0a0807] text-[#e4d6cd]">
       <Header onSelectModel={handleSelectModel} onOpenExport={() => void handleOpenExport()} />
 
       <main>
@@ -149,10 +149,10 @@ export function StudioPage() {
 
       {/* 1-tap Download Banner when guest opens a #qr_dl=1 restored link */}
       {qrRestoredBanner && (
-        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md bg-[#111111] text-white rounded-lg px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
+        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-6 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md bg-[#1a1411] border border-[#c49f70]/45 text-[#e4d6cd] rounded-lg px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[12.5px] font-semibold truncate">Bản Custom iCAUR {model} đã khôi phục</p>
-            <p className="text-[11px] text-white/70 truncate">Nhấn tải ngay ảnh PNG nền trong suốt về máy</p>
+            <p className="text-[12.5px] font-semibold text-white truncate">Bản Custom iCAUR {model} đã khôi phục</p>
+            <p className="text-[11px] text-[#e4d6cd]/70 truncate">Nhấn tải ngay ảnh PNG nền trong suốt về máy</p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button
@@ -167,7 +167,7 @@ export function StudioPage() {
               type="button"
               onClick={() => setQrRestoredBanner(false)}
               aria-label="Đóng"
-              className="w-8 h-8 rounded-md text-white/70 hover:text-white flex items-center justify-center"
+              className="w-8 h-8 rounded-md text-[#e4d6cd]/65 hover:text-white flex items-center justify-center"
             >
               <X className="w-4 h-4" strokeWidth={2} />
             </button>

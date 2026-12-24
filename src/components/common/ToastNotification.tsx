@@ -37,8 +37,8 @@ export function ToastNotification() {
         toast ? 'translate-y-0 opacity-100' : 'translate-y-12 opacity-0'
       }`}
     >
-      <div className="bg-[#141210] text-white border border-black/20 px-4 py-3 rounded-2xl shadow-[0_14px_38px_rgba(20,18,16,0.24)] flex items-center gap-3">
-        <span className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center shrink-0">
+      <div className="bg-[#1a1411] text-[#e4d6cd] border border-[#c49f70]/45 px-4 py-3 rounded-xl shadow-[0_14px_38px_rgba(0,0,0,0.55)] flex items-center gap-3">
+        <span className="w-7 h-7 rounded-full bg-[#231815] border border-[#e4d6cd]/15 flex items-center justify-center shrink-0">
           {iconEl}
         </span>
         <span className="text-xs font-medium text-white leading-snug inline-flex flex-wrap items-center gap-1">

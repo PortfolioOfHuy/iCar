@@ -111,9 +111,9 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
   const maxHourly = Math.max(1, ...(stats?.hourlyVisits.map((h) => h.count) || [1]));
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] text-[#141210] pb-16">
-      {/* Top Admin Header */}
-      <header className="bg-white border-b border-[#e7e7e7] sticky top-0 z-40 h-[60px]">
+    <div className="min-h-screen bg-[#0a0807] text-[#e4d6cd] pb-16">
+      {/* Top Admin Header — Ver 23 Rock Glass */}
+      <header className="icaur-header sticky top-0 z-40 h-[60px]">
         <div className="max-w-[1520px] mx-auto h-full px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
@@ -124,8 +124,8 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
             >
               <IcaurWordmark header className="!h-[19px]" />
             </button>
-            <span className="hidden sm:inline-block h-4 w-px bg-black/15" />
-            <span className="text-[11px] uppercase tracking-[0.2em] text-[#b68d57] font-bold">
+            <span className="hidden sm:inline-block h-4 w-px bg-white/20" />
+            <span className="text-[11px] uppercase tracking-[0.2em] text-[#c49f70] font-bold">
               Admin Analytics
             </span>
           </div>
@@ -135,8 +135,8 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
               <span
                 className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border ${
                   stats.mode === 'supabase' || stats.mode === 'custom_api'
-                    ? 'bg-[#ecfdf5] border-[#a7f3d0] text-[#059669]'
-                    : 'bg-[#fffbeb] border-[#fde68a] text-[#b45309]'
+                    ? 'bg-[#059669]/15 border-[#34d399]/35 text-[#34d399]'
+                    : 'bg-[#c49f70]/12 border-[#c49f70]/35 text-[#c49f70]'
                 }`}
               >
                 {stats.mode === 'local' ? (
@@ -158,12 +158,12 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
               onClick={() => setAutoRefresh((v) => !v)}
               className={`min-h-[36px] px-3 rounded-full border text-xs font-semibold transition-colors hidden sm:inline-flex items-center gap-1.5 ${
                 autoRefresh
-                  ? 'border-[#141210] bg-[#141210] text-white'
-                  : 'border-black/12 bg-white text-[#5c564f]'
+                  ? 'border-[#c49f70] bg-[#c49f70] text-[#231815]'
+                  : 'border-[#e4d6cd]/20 bg-[#120f0e] text-[#e4d6cd]/75'
               }`}
             >
               <span
-                className={`w-2 h-2 rounded-full ${autoRefresh ? 'bg-[#34d399] animate-pulse' : 'bg-black/25'}`}
+                className={`w-2 h-2 rounded-full ${autoRefresh ? 'bg-[#166534] animate-pulse' : 'bg-white/25'}`}
               />
               <span>Auto 15s</span>
             </button>
@@ -172,9 +172,9 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
               type="button"
               onClick={() => void loadData(true)}
               disabled={refreshing}
-              className="min-h-[36px] px-3 rounded-full bg-white hover:border-black/30 border border-black/12 text-xs font-semibold text-[#141210] inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[36px] px-3 rounded-full bg-[#120f0e] hover:border-[#c49f70] border border-[#e4d6cd]/20 text-xs font-semibold text-[#e4d6cd] inline-flex items-center gap-1.5 transition-colors"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#f37021] ${refreshing ? 'animate-spin' : ''}`} strokeWidth={2} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[#c49f70] ${refreshing ? 'animate-spin' : ''}`} strokeWidth={2} />
               <span className="hidden sm:inline">Làm mới</span>
             </button>
 
@@ -192,7 +192,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
             <button
               type="button"
               onClick={onBackToStudio}
-              className="min-h-[36px] px-3 rounded-full bg-white hover:border-black/30 border border-black/12 text-xs font-semibold text-[#5c564f] hover:text-[#141210] hidden lg:inline-flex items-center gap-1.5"
+              className="min-h-[36px] px-3 rounded-full bg-[#120f0e] hover:border-[#c49f70] border border-[#e4d6cd]/20 text-xs font-semibold text-[#e4d6cd]/80 hover:text-[#c49f70] hidden lg:inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2} />
               <span>Studio 3D</span>
@@ -202,7 +202,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
               type="button"
               onClick={handleLogout}
               title={`Đăng xuất (${adminUser})`}
-              className="min-h-[36px] px-3 rounded-full bg-[#fef2f2] hover:bg-[#fee2e2] border border-[#fecaca] text-xs font-semibold text-[#dc2626] inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[36px] px-3 rounded-full bg-[#7f1d1d]/30 hover:bg-[#7f1d1d]/50 border border-[#f87171]/35 text-xs font-semibold text-[#fca5a5] inline-flex items-center gap-1.5 transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" strokeWidth={2} />
               <span className="hidden md:inline">Đăng xuất</span>
@@ -213,101 +213,101 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
 
       <main className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-10 pt-7 space-y-6">
         {stats?.mode === 'local' && (
-          <div className="p-4 rounded-2xl bg-[#fffbeb] border border-[#fde68a] text-xs space-y-1">
-            <p className="font-bold text-[#92400e]">
+          <div className="p-4 rounded-xl bg-[#c49f70]/10 border border-[#c49f70]/35 text-xs space-y-1">
+            <p className="font-bold text-[#c49f70]">
               Đang chạy Chế độ Local Preview — Dữ liệu chỉ lưu trên trình duyệt hiện tại
             </p>
-            <p className="text-[#78350f] leading-relaxed">
+            <p className="text-[#e4d6cd]/80 leading-relaxed">
               Để đồng bộ lượt truy cập, thu thập thông tin từ <strong>200+ điện thoại khách hàng</strong> và upload ảnh PNG lên Host công khai: tạo project miễn phí trên <strong>Supabase</strong>, chạy{' '}
-              <code className="px-1.5 py-0.5 rounded bg-black/8 font-mono">supabase/schema.sql</code> rồi điền{' '}
-              <code className="px-1.5 py-0.5 rounded bg-black/8 font-mono">VITE_SUPABASE_URL</code> &amp;{' '}
-              <code className="px-1.5 py-0.5 rounded bg-black/8 font-mono">VITE_SUPABASE_ANON_KEY</code> vào{' '}
-              <code className="px-1.5 py-0.5 rounded bg-black/8 font-mono">.env.local</code> hoặc biến môi trường deploy.
+              <code className="px-1.5 py-0.5 rounded bg-white/10 text-[#c49f70] font-mono">supabase/schema.sql</code> rồi điền{' '}
+              <code className="px-1.5 py-0.5 rounded bg-white/10 text-[#c49f70] font-mono">VITE_SUPABASE_URL</code> &amp;{' '}
+              <code className="px-1.5 py-0.5 rounded bg-white/10 text-[#c49f70] font-mono">VITE_SUPABASE_ANON_KEY</code> vào{' '}
+              <code className="px-1.5 py-0.5 rounded bg-white/10 text-[#c49f70] font-mono">.env.local</code> hoặc biến môi trường deploy.
             </p>
           </div>
         )}
 
         {/* KPI Cards Row */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <div className="bg-white border border-black/[0.08] rounded-2xl p-5 shadow-[0_4px_18px_rgba(20,18,16,0.03)] space-y-2">
+          <div className="bg-[#120f0e] border border-[#e4d6cd]/15 rounded-2xl p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-[#5c564f] font-bold">
+              <span className="text-[11px] uppercase tracking-[0.16em] text-[#e4d6cd]/65 font-bold">
                 Tổng Lượt Truy Cập
               </span>
-              <span className="w-9 h-9 rounded-xl bg-[#fbf8f3] text-[#b68d57] flex items-center justify-center">
+              <span className="w-9 h-9 rounded-xl bg-[#1a1411] border border-[#c49f70]/25 text-[#c49f70] flex items-center justify-center">
                 <TrendingUp className="w-4 h-4" strokeWidth={2} />
               </span>
             </div>
-            <div className="text-3xl font-bold text-[#141210] tabular-nums">
+            <div className="text-3xl font-bold text-white tabular-nums">
               {loading ? '...' : (stats?.totalVisits || 0).toLocaleString('vi-VN')}
             </div>
-            <p className="text-xs text-[#059669] font-medium tabular-nums">
+            <p className="text-xs text-[#34d399] font-medium tabular-nums">
               Hôm nay: <strong>{(stats?.todayVisits || 0).toLocaleString('vi-VN')}</strong> lượt
             </p>
           </div>
 
-          <div className="bg-white border border-black/[0.08] rounded-2xl p-5 shadow-[0_4px_18px_rgba(20,18,16,0.03)] space-y-2">
+          <div className="bg-[#120f0e] border border-[#e4d6cd]/15 rounded-2xl p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-[#5c564f] font-bold">
+              <span className="text-[11px] uppercase tracking-[0.16em] text-[#e4d6cd]/65 font-bold">
                 Khách Truy Cập Duy Nhất
               </span>
-              <span className="w-9 h-9 rounded-xl bg-[#fbf8f3] text-[#b68d57] flex items-center justify-center">
+              <span className="w-9 h-9 rounded-xl bg-[#1a1411] border border-[#c49f70]/25 text-[#c49f70] flex items-center justify-center">
                 <Users className="w-4 h-4" strokeWidth={2} />
               </span>
             </div>
-            <div className="text-3xl font-bold text-[#141210] tabular-nums">
+            <div className="text-3xl font-bold text-white tabular-nums">
               {loading ? '...' : (stats?.uniqueVisitors || 0).toLocaleString('vi-VN')}
             </div>
-            <p className="text-xs text-[#5c564f] inline-flex items-center gap-3 tabular-nums">
+            <p className="text-xs text-[#e4d6cd]/70 inline-flex items-center gap-3 tabular-nums">
               <span className="inline-flex items-center gap-1">
-                <Smartphone className="w-3.5 h-3.5 text-[#b68d57]" strokeWidth={2} />
+                <Smartphone className="w-3.5 h-3.5 text-[#c49f70]" strokeWidth={2} />
                 {stats?.deviceBreakdown.mobile || 0} Mobile
               </span>
               <span className="inline-flex items-center gap-1">
-                <Monitor className="w-3.5 h-3.5 text-[#b68d57]" strokeWidth={2} />
+                <Monitor className="w-3.5 h-3.5 text-[#c49f70]" strokeWidth={2} />
                 {(stats?.deviceBreakdown.desktop || 0) + (stats?.deviceBreakdown.tablet || 0)} Desktop/Tab
               </span>
             </p>
           </div>
 
-          <div className="bg-white border border-black/[0.08] rounded-2xl p-5 shadow-[0_4px_18px_rgba(20,18,16,0.03)] space-y-2">
+          <div className="bg-[#120f0e] border border-[#e4d6cd]/15 rounded-2xl p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-[#5c564f] font-bold">
+              <span className="text-[11px] uppercase tracking-[0.16em] text-[#e4d6cd]/65 font-bold">
                 Khách Hàng Đã Đăng Ký
               </span>
-              <span className="w-9 h-9 rounded-xl bg-[#fff4ed] text-[#f37021] flex items-center justify-center">
+              <span className="w-9 h-9 rounded-xl bg-[#f37021]/15 border border-[#f37021]/30 text-[#f37021] flex items-center justify-center">
                 <Users className="w-4 h-4" strokeWidth={2} />
               </span>
             </div>
-            <div className="text-3xl font-bold text-[#141210] tabular-nums">
+            <div className="text-3xl font-bold text-white tabular-nums">
               {loading ? '...' : (stats?.totalLeads || 0).toLocaleString('vi-VN')}
             </div>
-            <p className="text-xs text-[#5c564f] tabular-nums">
-              Hôm nay: <strong className="text-[#141210]">{stats?.todayLeads || 0}</strong> · Tỷ lệ điền form:{' '}
+            <p className="text-xs text-[#e4d6cd]/70 tabular-nums">
+              Hôm nay: <strong className="text-white">{stats?.todayLeads || 0}</strong> · Tỷ lệ điền form:{' '}
               <strong className="text-[#f37021]">{conversionPct}%</strong>
             </p>
           </div>
 
-          <div className="bg-white border border-black/[0.08] rounded-2xl p-5 shadow-[0_4px_18px_rgba(20,18,16,0.03)] space-y-2">
+          <div className="bg-[#120f0e] border border-[#e4d6cd]/15 rounded-2xl p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-[0.16em] text-[#5c564f] font-bold">
+              <span className="text-[11px] uppercase tracking-[0.16em] text-[#e4d6cd]/65 font-bold">
                 Ảnh Đã Xuất &amp; Tỷ Lệ Xe
               </span>
-              <span className="w-9 h-9 rounded-xl bg-[#ecfdf5] text-[#059669] flex items-center justify-center">
+              <span className="w-9 h-9 rounded-xl bg-[#059669]/15 border border-[#34d399]/30 text-[#34d399] flex items-center justify-center">
                 <ImageIcon className="w-4 h-4" strokeWidth={2} />
               </span>
             </div>
-            <div className="text-3xl font-bold text-[#141210] tabular-nums">
+            <div className="text-3xl font-bold text-white tabular-nums">
               {loading ? '...' : (stats?.totalExports || 0).toLocaleString('vi-VN')}
             </div>
             <div className="space-y-1">
               <div className="flex justify-between text-[11px] tabular-nums font-semibold">
                 <span className="text-[#f37021]">V23: {v23Pct}% ({stats?.modelBreakdown.V23 || 0})</span>
-                <span className="text-[#141210]">V27: {v27Pct}% ({stats?.modelBreakdown.V27 || 0})</span>
+                <span className="text-[#c49f70]">V27: {v27Pct}% ({stats?.modelBreakdown.V27 || 0})</span>
               </div>
-              <div className="h-1.5 rounded-full bg-black/[0.08] overflow-hidden flex">
+              <div className="h-1.5 rounded-full bg-white/10 overflow-hidden flex">
                 <div className="bg-[#f37021]" style={{ width: `${v23Pct}%` }} />
-                <div className="bg-[#141210]" style={{ width: `${v27Pct}%` }} />
+                <div className="bg-[#c49f70]" style={{ width: `${v27Pct}%` }} />
               </div>
             </div>
           </div>
@@ -315,13 +315,13 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
 
         {/* Hourly Chart + GLB Asset Health */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-8 bg-white border border-black/[0.08] rounded-2xl p-5 shadow-[0_4px_18px_rgba(20,18,16,0.03)]">
+          <div className="lg:col-span-8 bg-[#120f0e] border border-[#e4d6cd]/15 rounded-2xl p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="eyebrow">LƯU LƯỢNG TRUY CẬP HÔM NAY</p>
-                <h2 className="text-sm font-bold text-[#141210] mt-0.5">Phân bổ lượt truy cập 24 giờ</h2>
+                <h2 className="text-sm font-bold text-white mt-0.5">Phân bổ lượt truy cập 24 giờ</h2>
               </div>
-              <span className="text-xs text-[#5c564f] tabular-nums">
+              <span className="text-xs text-[#e4d6cd]/70 tabular-nums">
                 Đỉnh giờ cao điểm: <strong className="text-[#f37021]">{maxHourly}</strong> lượt
               </span>
             </div>
@@ -338,12 +338,12 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                     <div
                       className={`w-full rounded-t transition-all ${
                         item.count > 0
-                          ? 'bg-gradient-to-t from-[#141210] to-[#f37021] group-hover:brightness-110'
-                          : 'bg-black/[0.07]'
+                          ? 'bg-gradient-to-t from-[#c49f70] to-[#f37021] group-hover:brightness-110'
+                          : 'bg-white/10'
                       }`}
                       style={{ height: `${heightPct}%` }}
                     />
-                    <span className="text-[9px] text-[#8a837b] mt-1.5 tabular-nums hidden sm:block">
+                    <span className="text-[9px] text-[#e4d6cd]/50 mt-1.5 tabular-nums hidden sm:block">
                       {item.hour.replace('h', '')}
                     </span>
                   </div>
@@ -352,26 +352,26 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
             </div>
           </div>
 
-          <div className="lg:col-span-4 bg-white border border-black/[0.08] rounded-2xl p-5 shadow-[0_4px_18px_rgba(20,18,16,0.03)] space-y-3.5">
+          <div className="lg:col-span-4 bg-[#120f0e] border border-[#e4d6cd]/15 rounded-2xl p-5 space-y-3.5">
             <div>
               <p className="eyebrow">TÀI NGUYÊN MÔ HÌNH 3D (.GLB)</p>
-              <h2 className="text-sm font-bold text-[#141210] mt-0.5">Trạng thái thư mục /public/models/</h2>
+              <h2 className="text-sm font-bold text-white mt-0.5">Trạng thái thư mục /public/models/</h2>
             </div>
 
             <div className="space-y-2.5">
               {modelsStatus.map((m) => (
                 <div
                   key={m.model}
-                  className="p-3 rounded-xl bg-[#f7f7f5] border border-black/[0.06] flex items-center justify-between gap-2.5"
+                  className="p-3 rounded-xl bg-[#1a1411] border border-white/8 flex items-center justify-between gap-2.5"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Box
-                      className={`w-4 h-4 shrink-0 ${m.available ? 'text-[#059669]' : 'text-[#d97706]'}`}
+                      className={`w-4 h-4 shrink-0 ${m.available ? 'text-[#34d399]' : 'text-[#c49f70]'}`}
                       strokeWidth={2}
                     />
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#141210]">iCAUR {m.model}</p>
-                      <p className="text-[11px] text-[#5c564f] truncate">
+                      <p className="text-xs font-bold text-white">iCAUR {m.model}</p>
+                      <p className="text-[11px] text-[#e4d6cd]/65 truncate">
                         {m.available ? m.fileName : 'Chưa có file .glb — đang dùng mẫu dự phòng'}
                       </p>
                     </div>
@@ -379,8 +379,8 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
                       m.available
-                        ? 'bg-[#ecfdf5] text-[#059669] border border-[#a7f3d0]'
-                        : 'bg-[#fffbeb] text-[#b45309] border border-[#fde68a]'
+                        ? 'bg-[#059669]/15 text-[#34d399] border border-[#34d399]/35'
+                        : 'bg-[#c49f70]/15 text-[#c49f70] border border-[#c49f70]/35'
                     }`}
                   >
                     {m.available ? 'Sẵn sàng' : 'Thiếu file'}
@@ -389,19 +389,19 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
               ))}
             </div>
 
-            <p className="text-[11px] text-[#8a837b] leading-relaxed">
-              Host ảnh: <strong className="text-[#141210] uppercase">{stats?.imageHostMode || 'local'}</strong> ·
-              Admin: <strong className="text-[#141210]">{adminUser}</strong>
+            <p className="text-[11px] text-[#e4d6cd]/55 leading-relaxed">
+              Host ảnh: <strong className="text-[#c49f70] uppercase">{stats?.imageHostMode || 'local'}</strong> ·
+              Admin: <strong className="text-white">{adminUser}</strong>
             </p>
           </div>
         </section>
 
         {/* Customer Leads Table */}
-        <section className="bg-white border border-black/[0.08] rounded-3xl overflow-hidden shadow-[0_4px_18px_rgba(20,18,16,0.03)]">
-          <div className="p-5 border-b border-black/[0.07] flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+        <section className="bg-[#120f0e] border border-[#e4d6cd]/15 rounded-2xl overflow-hidden">
+          <div className="p-5 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
             <div>
               <p className="eyebrow">THÔNG TIN KHÁCH HÀNG THU THẬP KHI TẢI ẢNH</p>
-              <h2 className="text-base font-bold text-[#141210] mt-0.5 tabular-nums">
+              <h2 className="text-base font-bold text-white mt-0.5 tabular-nums">
                 Tổng cộng {filteredLeads.length} khách hàng
               </h2>
             </div>
@@ -409,7 +409,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 sm:flex-none sm:w-64">
                 <Search
-                  className="w-4 h-4 text-[#8a837b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-4 h-4 text-[#c49f70]/75 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   strokeWidth={2}
                 />
                 <input
@@ -417,18 +417,18 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm họ tên, SĐT, email..."
-                  className="w-full min-h-[40px] pl-9 pr-3 rounded-xl bg-[#f7f7f5] border border-black/10 focus:border-[#141210] focus:bg-white focus:outline-none text-[16px] sm:text-xs text-[#141210] placeholder:text-[#8a837b]"
+                  className="w-full min-h-[40px] pl-9 pr-3 rounded-xl bg-[#1a1411] border border-[#e4d6cd]/18 focus:border-[#c49f70] focus:outline-none text-[16px] sm:text-xs text-white placeholder:text-[#e4d6cd]/45"
                 />
               </div>
 
-              <div className="flex rounded-xl bg-[#f1f2f5] border border-black/[0.07] p-0.5 text-xs">
+              <div className="flex rounded-xl bg-[#1a1411] border border-[#e4d6cd]/15 p-0.5 text-xs">
                 {(['ALL', 'V23', 'V27'] as const).map((mf) => (
                   <button
                     key={mf}
                     type="button"
                     onClick={() => setModelFilter(mf)}
                     className={`min-h-[34px] px-3 rounded-lg font-semibold transition-all ${
-                      modelFilter === mf ? 'bg-white text-[#141210] shadow-sm' : 'text-[#5c564f] hover:text-[#141210]'
+                      modelFilter === mf ? 'bg-[#c49f70] text-[#231815]' : 'text-[#e4d6cd]/70 hover:text-white'
                     }`}
                   >
                     {mf === 'ALL' ? 'Tất cả xe' : mf}
@@ -436,12 +436,12 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                 ))}
               </div>
 
-              <div className="flex rounded-xl bg-[#f1f2f5] border border-black/[0.07] p-0.5 text-xs">
+              <div className="flex rounded-xl bg-[#1a1411] border border-[#e4d6cd]/15 p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setDateFilter('ALL')}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold transition-all ${
-                    dateFilter === 'ALL' ? 'bg-white text-[#141210] shadow-sm' : 'text-[#5c564f] hover:text-[#141210]'
+                    dateFilter === 'ALL' ? 'bg-[#c49f70] text-[#231815]' : 'text-[#e4d6cd]/70 hover:text-white'
                   }`}
                 >
                   Tất cả
@@ -450,7 +450,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                   type="button"
                   onClick={() => setDateFilter('TODAY')}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold transition-all ${
-                    dateFilter === 'TODAY' ? 'bg-white text-[#141210] shadow-sm' : 'text-[#5c564f] hover:text-[#141210]'
+                    dateFilter === 'TODAY' ? 'bg-[#c49f70] text-[#231815]' : 'text-[#e4d6cd]/70 hover:text-white'
                   }`}
                 >
                   Hôm nay
@@ -462,7 +462,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[960px] text-xs">
               <thead>
-                <tr className="bg-[#fafaf9] border-b border-black/[0.07] text-[10.5px] uppercase tracking-[0.16em] text-[#5c564f]">
+                <tr className="bg-[#1a1411] border-b border-white/10 text-[10.5px] uppercase tracking-[0.16em] text-[#c49f70]">
                   <th className="py-3.5 px-4">Thời gian</th>
                   <th className="py-3.5 px-4">Họ và tên</th>
                   <th className="py-3.5 px-4">Số điện thoại</th>
@@ -473,10 +473,10 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                   <th className="py-3.5 px-4 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/[0.06]">
+              <tbody className="divide-y divide-white/8">
                 {filteredLeads.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 px-4 text-center text-[#8a837b]">
+                    <td colSpan={8} className="py-12 px-4 text-center text-[#e4d6cd]/55">
                       {loading
                         ? 'Đang tải dữ liệu khách hàng...'
                         : 'Chưa có khách hàng nào khớp bộ lọc. Khi khách tải ảnh trên Studio 3D, dữ liệu sẽ hiển thị ngay tại đây.'}
@@ -484,8 +484,8 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                   </tr>
                 ) : (
                   filteredLeads.map((lead) => (
-                    <tr key={lead.id} className="hover:bg-[#fafaf9] transition-colors">
-                      <td className="py-3.5 px-4 whitespace-nowrap text-[#5c564f] tabular-nums">
+                    <tr key={lead.id} className="hover:bg-[#1a1411]/70 transition-colors">
+                      <td className="py-3.5 px-4 whitespace-nowrap text-[#e4d6cd]/65 tabular-nums">
                         {new Date(lead.createdAt).toLocaleString('vi-VN', {
                           hour: '2-digit',
                           minute: '2-digit',
@@ -493,43 +493,43 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                           month: '2-digit',
                         })}
                       </td>
-                      <td className="py-3.5 px-4 font-bold text-[#141210]">{lead.fullName}</td>
+                      <td className="py-3.5 px-4 font-bold text-white">{lead.fullName}</td>
                       <td className="py-3.5 px-4 font-semibold text-[#f37021] tabular-nums whitespace-nowrap">
                         {lead.phone}
                       </td>
-                      <td className="py-3.5 px-4 text-[#2b2724]">{lead.email}</td>
+                      <td className="py-3.5 px-4 text-[#e4d6cd]">{lead.email}</td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               lead.selectedModel === 'V23'
-                                ? 'bg-[#fff4ed] text-[#f37021]'
-                                : 'bg-[#f1f2f5] text-[#141210]'
+                                ? 'bg-[#f37021]/20 text-[#f37021]'
+                                : 'bg-[#c49f70]/20 text-[#c49f70]'
                             }`}
                           >
                             {lead.selectedModel}
                           </span>
                           <div className="flex items-center gap-1" title="Capo · Cửa · Thân">
                             <span
-                              className="w-3.5 h-3.5 rounded-full border border-black/20"
+                              className="w-3.5 h-3.5 rounded-full border border-white/35"
                               style={{ backgroundColor: lead.paintConfig?.hood?.hex || '#E06A1B' }}
                               title={`Capo: ${lead.paintConfig?.hood?.name || ''}`}
                             />
                             <span
-                              className="w-3.5 h-3.5 rounded-full border border-black/20"
+                              className="w-3.5 h-3.5 rounded-full border border-white/35"
                               style={{ backgroundColor: lead.paintConfig?.doors?.hex || '#E06A1B' }}
                               title={`Cửa: ${lead.paintConfig?.doors?.name || ''}`}
                             />
                             <span
-                              className="w-3.5 h-3.5 rounded-full border border-black/20"
+                              className="w-3.5 h-3.5 rounded-full border border-white/35"
                               style={{ backgroundColor: lead.paintConfig?.body?.hex || '#E06A1B' }}
                               title={`Thân: ${lead.paintConfig?.body?.name || ''}`}
                             />
                           </div>
-                          <span className="text-[10.5px] uppercase text-[#8a837b]">{lead.finish}</span>
+                          <span className="text-[10.5px] uppercase text-[#e4d6cd]/55">{lead.finish}</span>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-[#5c564f] max-w-[160px] truncate">
+                      <td className="py-3.5 px-4 text-[#e4d6cd]/75 max-w-[160px] truncate">
                         {lead.signatureText || 'Không có'}
                       </td>
                       <td className="py-3.5 px-4">
@@ -537,7 +537,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                           <button
                             type="button"
                             onClick={() => setLightboxLead(lead)}
-                            className="preview-alpha-grid w-20 h-12 rounded-xl border border-black/12 overflow-hidden flex items-center justify-center hover:border-[#f37021] transition-colors"
+                            className="preview-alpha-grid w-20 h-12 rounded-lg border border-[#e4d6cd]/20 overflow-hidden flex items-center justify-center hover:border-[#c49f70] transition-colors"
                             title="Nhấn xem ảnh lớn"
                           >
                             <img
@@ -547,7 +547,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                             />
                           </button>
                         ) : (
-                          <span className="text-[#8a837b]">—</span>
+                          <span className="text-[#e4d6cd]/45">—</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -558,7 +558,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                               target="_blank"
                               rel="noopener noreferrer"
                               title="Mở ảnh trên Host"
-                              className="w-8 h-8 rounded-lg bg-[#f7f7f5] hover:bg-[#141210] hover:text-white border border-black/10 flex items-center justify-center transition-colors"
+                              className="w-8 h-8 rounded-lg bg-[#1a1411] hover:bg-[#c49f70] hover:text-[#231815] border border-[#e4d6cd]/18 text-[#c49f70] flex items-center justify-center transition-colors"
                             >
                               <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.9} />
                             </a>
@@ -567,7 +567,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                             type="button"
                             onClick={() => void handleDeleteLead(lead)}
                             title="Xóa bản ghi"
-                            className="w-8 h-8 rounded-lg bg-[#fef2f2] hover:bg-[#fee2e2] border border-[#fecaca] text-[#dc2626] flex items-center justify-center transition-colors"
+                            className="w-8 h-8 rounded-lg bg-[#7f1d1d]/30 hover:bg-[#7f1d1d]/55 border border-[#f87171]/35 text-[#fca5a5] flex items-center justify-center transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" strokeWidth={1.9} />
                           </button>
@@ -586,28 +586,28 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
       {lightboxLead && (
         <div
           onClick={() => setLightboxLead(null)}
-          className="fixed inset-0 z-50 bg-[#141210]/60 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0a0807]/80 backdrop-blur-md flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white border border-black/10 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl"
+            className="bg-[#120f0e] border border-[#e4d6cd]/20 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl"
           >
-            <div className="px-5 py-3.5 bg-[#fafaf9] border-b border-black/[0.07] flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-[#231815]/80 border-b border-white/10 flex items-center justify-between">
               <div className="text-xs">
-                <strong className="text-[#141210] text-sm">{lightboxLead.fullName}</strong>
+                <strong className="text-white text-sm">{lightboxLead.fullName}</strong>
                 <span className="text-[#f37021] font-semibold ml-2 tabular-nums">{lightboxLead.phone}</span>
-                <span className="text-[#5c564f] ml-2">· {lightboxLead.email}</span>
+                <span className="text-[#e4d6cd]/70 ml-2">· {lightboxLead.email}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setLightboxLead(null)}
-                className="w-8 h-8 rounded-full bg-[#f1f2f5] text-[#141210] flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-white/10 text-white hover:text-[#c49f70] flex items-center justify-center"
               >
                 <X className="w-4 h-4" strokeWidth={2} />
               </button>
             </div>
             <div className="p-5 space-y-4">
-              <div className="preview-alpha-grid rounded-2xl border border-black/[0.08] p-3 flex items-center justify-center min-h-[280px]">
+              <div className="preview-alpha-grid rounded-xl border border-[#e4d6cd]/18 p-3 flex items-center justify-center min-h-[280px]">
                 <img
                   src={lightboxLead.latestImageUrl}
                   alt={lightboxLead.fullName}
@@ -615,7 +615,7 @@ export function AdminDashboard({ onLogout, onBackToStudio }: AdminDashboardProps
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="inline-flex items-center gap-1.5 text-[#059669] font-semibold">
+                <span className="inline-flex items-center gap-1.5 text-[#34d399] font-semibold">
                   <CheckCircle2 className="w-4 h-4" strokeWidth={2.2} />
                   <span>
                     iCAUR {lightboxLead.selectedModel} · {lightboxLead.finish.toUpperCase()} · {lightboxLead.downloadCount} lượt tải

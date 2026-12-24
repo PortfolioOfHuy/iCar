@@ -7,7 +7,7 @@ interface FooterProps {
 
 export function Footer({ onSelectModel }: FooterProps) {
   return (
-    <footer className="bg-white border-t border-[#e7e7e7] py-10 px-4 sm:px-6 lg:px-8 text-[12.5px] text-[#666666]">
+    <footer className="bg-[#120f0e] border-t border-[#e4d6cd]/15 py-10 px-4 sm:px-6 lg:px-8 text-[12.5px] text-[#e4d6cd]/65">
       <div className="max-w-[1320px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
         <div className="space-y-2">
           <IcaurWordmark header className="!h-[16px]" />
@@ -18,18 +18,18 @@ export function Footer({ onSelectModel }: FooterProps) {
           <button
             type="button"
             onClick={() => onSelectModel('V23', true)}
-            className="hover:text-[#111111] transition-colors"
+            className="hover:text-[#c49f70] transition-colors"
           >
             iCAUR V23
           </button>
           <button
             type="button"
             onClick={() => onSelectModel('V27', true)}
-            className="hover:text-[#111111] transition-colors"
+            className="hover:text-[#c49f70] transition-colors"
           >
             iCAUR V27
           </button>
-          <a href="#s-spec" className="hover:text-[#111111] transition-colors">
+          <a href="#s-spec" className="hover:text-[#c49f70] transition-colors">
             Thông số kỹ thuật
           </a>
         </div>

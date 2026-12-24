@@ -24,57 +24,60 @@ function EditorialVehicleCard({
     <button
       type="button"
       onClick={onSelect}
-      className={`text-left rounded-lg overflow-hidden flex flex-col bg-white border transition-colors group w-full ${
-        active ? 'border-[#111111]' : 'border-[#e7e7e7] hover:border-[#aaaaaa]'
+      className={`text-left rounded-xl overflow-hidden flex flex-col bg-[#120f0e] border transition-all duration-300 group w-full ${
+        active
+          ? 'border-[#c49f70] shadow-[0_0_0_1px_#c49f70,0_18px_42px_rgba(0,0,0,0.55)]'
+          : 'border-[#e4d6cd]/15 hover:border-[#c49f70]/55 hover:-translate-y-0.5'
       }`}
     >
-      <div className="relative aspect-[16/9] w-full bg-[#f4f4f5] overflow-hidden">
+      <div className="relative aspect-[16/9] w-full bg-[#1a1411] overflow-hidden">
         {!heroBroken ? (
           <img
             src={meta.heroImageUrl}
             alt={`iCAUR ${modelId}`}
             decoding="async"
             onError={() => setHeroBroken(true)}
-            className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.02]"
+            className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-[#f4f4f5] p-6">
-            <span className="text-2xl font-semibold text-[#111111]">iCAUR {modelId}</span>
-            <span className="text-xs text-[#666666] mt-1">{meta.trim}</span>
+          <div className="w-full h-full flex flex-col items-center justify-center bg-[#1a1411] p-6">
+            <span className="text-2xl font-semibold text-white">iCAUR {modelId}</span>
+            <span className="text-xs text-[#c49f70] mt-1">{meta.trim}</span>
           </div>
         )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#120f0e] via-[#120f0e]/20 to-transparent" />
       </div>
 
       <div className="p-5 sm:p-6 flex flex-col gap-5 flex-1 justify-between">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5">
-              <h3 className="text-lg font-semibold text-[#111111]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="text-lg font-semibold text-white">
                 iCAUR {modelId} {meta.trim}
               </h3>
               {active && (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#111111] text-white inline-flex items-center gap-1">
-                  <Check className="w-3 h-3" strokeWidth={2.4} />
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded bg-[#c49f70] text-[#231815] inline-flex items-center gap-1">
+                  <Check className="w-3 h-3" strokeWidth={2.5} />
                   <span>Đang chọn</span>
                 </span>
               )}
             </div>
-            <p className="text-[13px] text-[#666666] mt-1">{meta.subtitle}</p>
+            <p className="text-[13px] text-[#e4d6cd]/75 mt-1">{meta.subtitle}</p>
           </div>
           <ArrowUpRight
-            className="w-5 h-5 text-[#555555] group-hover:text-[#111111] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-            strokeWidth={1.7}
+            className="w-5 h-5 text-[#c49f70] group-hover:text-[#f37021] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            strokeWidth={1.75}
           />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-[#efefef]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/10">
           {meta.stats.map((st) => (
             <div key={st.label}>
-              <span className="text-base font-semibold text-[#111111] tabular-nums">
+              <span className="text-base font-semibold text-white tabular-nums">
                 {st.value}
-                <span className="text-[#777777] text-xs font-normal ml-0.5">{st.unit}</span>
+                <span className="text-[#c49f70] text-xs font-medium ml-0.5">{st.unit}</span>
               </span>
-              <span className="block text-[11px] text-[#777777] mt-0.5">{st.label}</span>
+              <span className="block text-[11px] text-[#e4d6cd]/60 mt-0.5">{st.label}</span>
             </div>
           ))}
         </div>
@@ -89,15 +92,16 @@ export function ModelSelectorHero({ onSelectModel }: ModelSelectorHeroProps) {
   return (
     <section
       id="chon-xe"
-      className="pt-[78px] sm:pt-[92px] pb-10 sm:pb-14 px-4 sm:px-6 lg:px-8 border-b border-[#e7e7e7] bg-white scroll-mt-[56px]"
+      className="pt-[78px] sm:pt-[92px] pb-10 sm:pb-14 px-4 sm:px-6 lg:px-8 border-b border-[#e4d6cd]/15 bg-[#0a0807] scroll-mt-[56px]"
     >
       <div className="max-w-[1320px] mx-auto">
         <div className="mb-6 sm:mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-xl sm:text-2xl font-semibold text-[#111111] tracking-tight">
+            <p className="eyebrow mb-1.5">SHOWROOM STUDIO 3D · ICAUR VIỆT NAM</p>
+            <h2 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
               Hai dòng xe tùy biến tại Studio
             </h2>
-            <p className="text-[13px] sm:text-[13.5px] text-[#666666] mt-1">
+            <p className="text-[13px] sm:text-[13.5px] text-[#e4d6cd]/70 mt-1">
               Chọn mẫu xe bên dưới để bắt đầu tùy biến trực tiếp trên sân khấu 3D.
             </p>
           </div>

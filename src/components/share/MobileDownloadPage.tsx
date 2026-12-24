@@ -26,23 +26,24 @@ export function MobileDownloadPage({ imageUrl, model, fileName, onGoToStudio }: 
   return (
     <div
       id="qrMobileDownloadLanding"
-      className="min-h-screen bg-[#fafafa] flex flex-col items-center justify-center p-4 sm:p-6"
+      className="min-h-screen bg-[#0a0807] flex flex-col items-center justify-center p-4 sm:p-6"
     >
-      <div className="bg-white border border-[#e5e5e5] rounded-lg max-w-md w-full p-6 text-center space-y-5 shadow-sm">
+      <div className="bg-[#120f0e] border border-[#e4d6cd]/18 rounded-2xl max-w-md w-full p-6 text-center space-y-5 shadow-2xl">
         <div className="flex items-center justify-center">
           <IcaurWordmark header className="!h-[18px]" />
         </div>
 
         <div className="space-y-1">
-          <h1 className="text-lg font-semibold text-[#111111]">Ảnh iCAUR {model} đã sẵn sàng</h1>
-          <p className="text-[12.5px] text-[#666666]">
+          <p className="eyebrow">BẢN CUSTOM 3D ĐỘC BẢN</p>
+          <h1 className="text-lg font-semibold text-white">Ảnh iCAUR {model} đã sẵn sàng</h1>
+          <p className="text-[12.5px] text-[#e4d6cd]/70">
             Nhấn nút bên dưới để lưu ảnh PNG nền trong suốt về điện thoại.
           </p>
         </div>
 
-        <div className="preview-alpha-grid rounded-md border border-[#e5e5e5] p-3 min-h-[240px] flex items-center justify-center relative overflow-hidden">
+        <div className="preview-alpha-grid rounded-xl border border-[#e4d6cd]/18 p-3 min-h-[240px] flex items-center justify-center relative overflow-hidden">
           {!imgLoaded && !imgError && (
-            <Loader2 className="w-6 h-6 text-[#111111] animate-spin absolute" strokeWidth={2} />
+            <Loader2 className="w-6 h-6 text-[#c49f70] animate-spin absolute" strokeWidth={2} />
           )}
           {!imgError ? (
             <img
@@ -55,7 +56,7 @@ export function MobileDownloadPage({ imageUrl, model, fileName, onGoToStudio }: 
               }`}
             />
           ) : (
-            <p className="text-xs text-[#dc2626] px-4">
+            <p className="text-xs text-[#f87171] px-4">
               Không thể tải ảnh từ đường dẫn này. Vui lòng kiểm tra kết nối mạng hoặc quét lại mã QR mới.
             </p>
           )}
@@ -66,7 +67,7 @@ export function MobileDownloadPage({ imageUrl, model, fileName, onGoToStudio }: 
             type="button"
             disabled={downloading || imgError}
             onClick={handleDownload}
-            className="w-full cta-primary h-[46px] px-5 rounded-md text-[13px] inline-flex items-center justify-center gap-2"
+            className="w-full cta-primary h-[46px] px-5 rounded-lg text-[13px] inline-flex items-center justify-center gap-2"
           >
             {downloading ? (
               <>
@@ -86,14 +87,14 @@ export function MobileDownloadPage({ imageUrl, model, fileName, onGoToStudio }: 
             )}
           </button>
 
-          <p className="text-[11.5px] text-[#777777]">
+          <p className="text-[11.5px] text-[#e4d6cd]/60">
             Trên iPhone: bạn cũng có thể nhấn giữ vào ảnh xe và chọn Lưu vào Ảnh.
           </p>
 
           <button
             type="button"
             onClick={onGoToStudio}
-            className="w-full h-[42px] px-4 rounded-md border border-[#d4d4d4] hover:border-[#111111] text-[12.5px] font-medium text-[#111111] transition-colors inline-flex items-center justify-center gap-1.5"
+            className="w-full h-[42px] px-4 rounded-lg border border-[#c49f70]/45 hover:bg-[#c49f70] hover:text-[#231815] text-[12.5px] font-medium text-[#c49f70] transition-colors inline-flex items-center justify-center gap-1.5"
           >
             <ArrowLeft className="w-4 h-4" strokeWidth={1.8} />
             <span>Mở Studio 3D tự thiết kế xe</span>

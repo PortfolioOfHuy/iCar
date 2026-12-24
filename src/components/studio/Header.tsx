@@ -12,22 +12,22 @@ export function Header({ onSelectModel, onOpenExport }: HeaderProps) {
   const model = useStudioStore((s) => s.model);
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 h-[56px] bg-white border-b border-[#e7e7e7]">
+    <header className="icaur-header fixed top-0 left-0 right-0 z-50 h-[56px]">
       <div className="w-full h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
-        {/* Left: Crisp Brand Mark (slightly slimmer on 360px mobile so nothing crowds) */}
+        {/* Left: Official White iCAUR Wordmark on Ver 23 Dark Rock Header */}
         <a
           href="#chon-xe"
           className="icaur-logo-link flex items-center gap-2.5 py-1 shrink-0"
           aria-label="iCAUR Studio 3D"
         >
           <IcaurWordmark header className="!h-[15px] sm:!h-[18px]" />
-          <span className="hidden md:inline-block h-3.5 w-px bg-[#dcdcdc]" aria-hidden="true" />
-          <span className="hidden md:inline-block text-[12px] font-medium text-[#666666] tracking-wide">
+          <span className="hidden md:inline-block h-3.5 w-px bg-white/20" aria-hidden="true" />
+          <span className="hidden md:inline-block text-[12px] font-medium text-[#c49f70] tracking-wide">
             Studio 3D
           </span>
         </a>
 
-        {/* Center: Clean Architectural Model Underline Tabs */}
+        {/* Center: Clean Gold Underline Model Switcher */}
         <nav className="flex items-stretch h-full gap-1 sm:gap-6" aria-label="Chọn dòng xe">
           {(['V23', 'V27'] as ModelId[]).map((id) => {
             const active = model === id;
@@ -37,29 +37,29 @@ export function Header({ onSelectModel, onOpenExport }: HeaderProps) {
                 type="button"
                 onClick={() => onSelectModel(id, false)}
                 className={`relative px-2.5 sm:px-2 h-full inline-flex items-center gap-1.5 text-[13px] transition-colors whitespace-nowrap ${
-                  active ? 'font-semibold text-[#111111]' : 'font-normal text-[#777777] hover:text-[#111111]'
+                  active ? 'font-semibold text-[#c49f70]' : 'font-normal text-[#e4d6cd]/70 hover:text-white'
                 }`}
               >
                 <span className="hidden sm:inline">iCAUR</span>
                 <span>{id}</span>
-                <span className="hidden md:inline text-[11px] text-[#8a8a8a]">
+                <span className={`hidden md:inline text-[11px] ${active ? 'text-[#c49f70]/80' : 'text-[#e4d6cd]/45'}`}>
                   {id === 'V23' ? 'BEV' : 'REEV'}
                 </span>
                 {active && (
-                  <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#111111]" aria-hidden="true" />
+                  <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#c49f70]" aria-hidden="true" />
                 )}
               </button>
             );
           })}
         </nav>
 
-        {/* Right: Quiet Specs Anchor + Sharp Primary CTA */}
+        {/* Right: Quiet Specs Anchor + Signature Orange Primary CTA */}
         <div className="flex items-center gap-2 sm:gap-5 shrink-0">
           <a
             href="#s-spec"
-            className="hidden lg:inline-flex items-center gap-1.5 text-[13px] font-medium text-[#555555] hover:text-[#111111] transition-colors"
+            className="hidden lg:inline-flex items-center gap-1.5 text-[13px] font-medium text-[#e4d6cd]/80 hover:text-[#c49f70] transition-colors"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#c49f70]" strokeWidth={1.75} />
             <span>Thông số</span>
           </a>
 
